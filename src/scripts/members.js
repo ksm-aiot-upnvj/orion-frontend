@@ -156,6 +156,14 @@ async function fetchAlumniFromBackend() {
   renderAlumni(document.getElementById('search-alumni-input')?.value || '');
 }
 
+function memberRoleLabels(member) {
+  return {
+    role: member.role || 'Anggota',
+    division: member.division || 'Tanpa divisi',
+    erp: member.has_erp_access ? `ERP: ${member.user_role || 'PENGURUS'}` : '',
+  };
+}
+
 function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
   const tbody = document.getElementById('active-members-tbody');
   if (!tbody) return;
@@ -222,23 +230,13 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
 
   tbody.innerHTML = filtered
     .map((m) => {
-      // Role & Division pill
-      let divRoleHtml = '';
-      if (m.division) {
-        divRoleHtml = `
-          <div class="flex flex-col items-start gap-1">
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#7C3AED]/30 text-[#D8B4FE] border border-[#7C3AED]/40">${m.division}</span>
-            <span class="text-xs font-semibold text-white">${m.role || 'Pengurus'}</span>
-          </div>
-        `;
-      } else {
-        divRoleHtml = `
-          <div class="flex flex-col items-start gap-1">
-            <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-[#150626] text-[#D8B4FE] border border-[#561F99]/60">Anggota Biasa</span>
-            <span class="text-xs text-[#A78BFA] font-medium">Non-Divisi</span>
-          </div>
-        `;
-      }
+      const labels = memberRoleLabels(m);
+      const divRoleHtml = `
+        <div class="flex flex-col items-start gap-1">
+          <span class="text-xs font-semibold text-white">${labels.role}</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-[#7C3AED]/30 text-[#D8B4FE] border border-[#7C3AED]/40">${labels.division}</span>
+        </div>
+      `;
 
       // Track badges
       const tracks = m.interest_track || [];
@@ -310,10 +308,10 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
               ${m.status || 'Aktif'}
             </span>
             ${
-              m.has_erp_access
-                ? `<span title="Akses ERP: ${m.user_role || 'PENGURUS'} (Aktif)" class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#7C3AED]/30 text-[#D8B4FE] border border-[#7C3AED]/50 w-max">
+              labels.erp
+                ? `<span title="Akses ERP aktif" class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#7C3AED]/30 text-[#D8B4FE] border border-[#7C3AED]/50 w-max">
                      <i data-lucide="shield-check" class="w-3 h-3 mr-1 text-emerald-400"></i>
-                     ERP: ${m.user_role || 'PENGURUS'}
+                     ${labels.erp}
                    </span>`
                 : ''
             }
@@ -467,13 +465,14 @@ window.showMemberProfile = function (studentId) {
   // Role Tags
   const roleTagsContainer = document.getElementById('profile-modal-role-tags');
   if (roleTagsContainer) {
-    let html = `<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-white/10 border border-white/20 text-white">${m.role || 'Anggota'}</span>`;
-    if (m.division) {
-      html += `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-[#A78BFA]/30 border border-[#A78BFA] text-white">Divisi ${m.division}</span>`;
-    } else {
-      html += `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-black/30 border border-white/10 text-[#D8B4FE]">Anggota Biasa (Non-Divisi)</span>`;
+    const labels = memberRoleLabels(m);
+    roleTagsContainer.replaceChildren();
+    for (const label of [labels.role, labels.division, labels.erp].filter(Boolean)) {
+      const tag = document.createElement('span');
+      tag.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-white/10 border border-white/20 text-white';
+      tag.textContent = label;
+      roleTagsContainer.appendChild(tag);
     }
-    roleTagsContainer.innerHTML = html;
   }
 
   // Section 1: Akademik & Kontak
