@@ -9,6 +9,8 @@ let activeMembersList = [];
 let alumniList = [];
 let membersLoadFailed = false;
 let alumniLoadFailed = false;
+let currentMemberManager = null;
+let alumniProfileRequest = null;
 let memberToDelete = null;
 let selectedExcelFile = null;
 let pendingAlumniConfirmation = false;
@@ -139,12 +141,8 @@ async function fetchAlumniFromBackend() {
       student_id: member.student_id,
       name: member.full_name,
       angkatan: member.intake_period || '-',
-      currentRole: member.role || 'Alumni KSM AIoT',
-      company: 'Belum diisi',
-      category: 'KSM AIoT',
       photo: resolveAvatarUrl(member.avatar, member.student_id || member.full_name),
       project: member.focus_expertise || member.project_experience || 'Belum mengisi profil alumni.',
-      linkedin: member.portfolio_url ? safeLinkUrl(member.portfolio_url) : '#',
     }));
     alumniLoadFailed = false;
   } catch (error) {
@@ -362,8 +360,8 @@ function renderAlumni(filterText = '') {
   const filtered = alumniList.filter((a) => {
     return (
       (a.name || '').toLowerCase().includes(search) ||
-      (a.company || '').toLowerCase().includes(search) ||
-      (a.currentRole || '').toLowerCase().includes(search) ||
+      (a.alumni_profile?.current_company || '').toLowerCase().includes(search) ||
+      (a.alumni_profile?.current_role || '').toLowerCase().includes(search) ||
       (a.angkatan || '').toLowerCase().includes(search)
     );
   });
@@ -380,12 +378,12 @@ function renderAlumni(filterText = '') {
       <div>
         <div class="flex items-start space-x-3 mb-3">
           <div class="w-11 h-11 rounded-lg overflow-hidden border border-[#561F99] bg-[#150626] flex-shrink-0">
-            <img src="${a.photo}" alt="${a.name}" class="w-full h-full object-cover" />
+            <img alt="" class="w-full h-full object-cover" />
           </div>
           <div class="min-w-0 flex-1">
-            <h4 class="text-sm font-bold text-white truncate">${a.name}</h4>
-            <p class="text-xs text-[#C9A4F6] font-semibold">${a.currentRole}</p>
-            <p class="text-[11px] text-[#D8B4FE] truncate mt-0.5">${a.company}</p>
+            <h4 data-alumni-name class="text-sm font-bold text-white truncate"></h4>
+            <p data-alumni-role class="text-xs text-[#C9A4F6] font-semibold"></p>
+            <p data-alumni-company class="text-[11px] text-[#D8B4FE] truncate mt-0.5"></p>
           </div>
         </div>
 
@@ -396,14 +394,20 @@ function renderAlumni(filterText = '') {
       </div>
 
       <div class="pt-3 border-t border-[#561F99] flex items-center justify-between text-xs">
-        <span class="badge-status badge-neutral text-[10px]">Alumni ${a.angkatan}</span>
+        <span data-alumni-cohort class="badge-status badge-neutral text-[10px]"></span>
         <div class="flex items-center gap-2">
-          ${a.student_id ? `<button type="button" onclick="window.openEditMember('${a.student_id}')" title="Edit Data Alumni"
+          ${a.has_erp_access ? '<span data-alumni-erp class="badge-status badge-approved text-[10px]"></span>' : ''}
+          ${currentMemberManager?.can_manage_recruitment ? `<button type="button" data-edit-alumni title="Edit Profil Alumni" aria-label="Edit Profil Alumni"
             class="p-1.5 rounded-lg bg-[#150626] hover:bg-amber-500/20 text-amber-400 hover:text-amber-300 border border-[#561F99]/60 transition-colors">
             <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
           </button>` : ''}
-          <a href="${a.linkedin}" target="_blank" rel="noopener noreferrer" class="text-[#C9A4F6] hover:text-white flex items-center space-x-1 font-semibold transition-colors">
-            <span>Profil</span>
+          ${currentMemberManager?.can_manage_recruitment ? `<button type="button" data-edit-membership title="Edit Data Keanggotaan" aria-label="Edit Data Keanggotaan"
+              class="p-1.5 rounded-lg border border-[#561F99]/60 text-[#C9A4F6]"><i data-lucide="user-round-pen" class="w-3.5 h-3.5"></i></button>` : ''}
+          ${currentMemberManager?.role === 'SUPERADMIN' || currentMemberManager?.is_superadmin
+            ? `<button type="button" data-manage-alumni-erp title="Kelola Akses ERP" aria-label="Kelola Akses ERP"
+                class="p-1.5 rounded-lg border border-[#561F99]/60 text-[#C9A4F6]"><i data-lucide="key" class="w-3.5 h-3.5"></i></button>` : ''}
+          <a data-alumni-link hidden target="_blank" rel="noopener noreferrer" class="text-[#C9A4F6] hover:text-white items-center space-x-1 font-semibold transition-colors">
+            <span>LinkedIn</span>
             <i data-lucide="external-link" class="w-3 h-3 text-[#C9A4F6]"></i>
           </a>
         </div>
@@ -413,7 +417,109 @@ function renderAlumni(filterText = '') {
     )
     .join('');
 
+  filtered.forEach((alumni, index) => {
+    const card = grid.children[index];
+    const profile = alumni.alumni_profile;
+    card.querySelector('img').src = alumni.photo;
+    card.querySelector('[data-alumni-name]').textContent = alumni.name;
+    card.querySelector('[data-alumni-role]').textContent = profile?.current_role || 'Alumni KSM AIoT';
+    card.querySelector('[data-alumni-company]').textContent = profile?.current_company || 'Belum diisi';
+    card.querySelector('[data-alumni-cohort]').textContent = profile?.graduation_year
+      ? `Lulus ${profile.graduation_year}` : `Alumni ${alumni.angkatan}`;
+    const erp = card.querySelector('[data-alumni-erp]');
+    if (erp) erp.textContent = memberRoleLabels(alumni).erp;
+    const href = safeLinkUrl(profile?.linkedin_url);
+    if (href !== '#') {
+      const link = card.querySelector('[data-alumni-link]');
+      link.href = href;
+      link.hidden = false;
+      link.classList.add('inline-flex');
+    }
+    card.querySelector('[data-edit-alumni]')?.addEventListener('click', () => openAlumniEditor(alumni));
+    card.querySelector('[data-edit-membership]')?.addEventListener('click', () => window.openEditMember(alumni.student_id));
+    card.querySelector('[data-manage-alumni-erp]')?.addEventListener('click', () => window.openManageERP(alumni.student_id));
+  });
   initIcons();
+}
+
+async function openAlumniEditor(alumni) {
+  const dialog = document.getElementById('alumni-profile-dialog');
+  const form = document.getElementById('alumni-profile-form');
+  const fields = form.querySelector('fieldset');
+  const submit = form.querySelector('button[type="submit"]');
+  const message = document.getElementById('alumni-editor-message');
+  document.getElementById('alumni-editor-name').textContent = alumni.full_name;
+  form.reset();
+  form.dataset.memberId = alumni.id;
+  fields.disabled = submit.disabled = true;
+  message.textContent = 'Memuat profil alumni...';
+  const request = new AbortController();
+  alumniProfileRequest = request;
+  dialog.showModal();
+
+  try {
+    const token = await getValidAccessToken();
+    if (!token) throw new Error('Sesi tidak tersedia. Silakan masuk kembali.');
+    const res = await fetch(apiUrl(API_ROUTES.alumniProfile(alumni.id)), {
+      headers: { Authorization: 'Bearer ' + token },
+      signal: request.signal,
+    });
+    if (!res.ok) throw new Error('Gagal memuat profil. Tutup lalu buka kembali untuk mencoba lagi.');
+    const profile = await res.json();
+    if (request.signal.aborted) return;
+    for (const input of fields.elements) {
+      if (input.type === 'checkbox') input.checked = Boolean(profile?.[input.name]);
+      else input.value = profile?.[input.name] || '';
+    }
+    fields.disabled = submit.disabled = false;
+    message.textContent = '';
+  } catch (error) {
+    if (!request.signal.aborted) message.textContent = error.message;
+  }
+}
+
+async function saveAlumniProfile(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const dialog = document.getElementById('alumni-profile-dialog');
+  const fields = form.querySelector('fieldset');
+  const submit = form.querySelector('button[type="submit"]');
+  const close = document.getElementById('alumni-editor-close');
+  const message = document.getElementById('alumni-editor-message');
+  const payload = {};
+  for (const input of fields.elements) {
+    payload[input.name] = input.type === 'checkbox' ? input.checked : input.value.trim() || null;
+  }
+  if (payload.visibility && !payload.consent_given) {
+    message.textContent = 'Persetujuan alumni diperlukan untuk publikasi.';
+    return;
+  }
+  fields.disabled = submit.disabled = close.disabled = true;
+  message.textContent = 'Menyimpan profil alumni...';
+
+  try {
+    const token = await getValidAccessToken();
+    if (!token) throw new Error('Sesi tidak tersedia. Silakan masuk kembali.');
+    const id = form.dataset.memberId;
+    const res = await fetch(apiUrl(API_ROUTES.alumniProfile(id)), {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(typeof data.detail === 'string' ? data.detail : 'Periksa kembali data profil alumni.');
+    }
+    const alumni = alumniList.find((member) => member.id === id);
+    if (alumni) alumni.alumni_profile = data;
+    dialog.close();
+    renderAlumni(document.getElementById('search-alumni-input')?.value || '');
+    showToast('Profil alumni berhasil diperbarui.', 'success');
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    fields.disabled = submit.disabled = close.disabled = false;
+  }
 }
 
 // ==================== FILTER HANDLER ====================
@@ -633,8 +739,7 @@ window.openEditMember = function (studentId) {
     if (roleSelect) roleSelect.value = 'PENGURUS';
   }
 
-  // Show Make Alumni button in Edit mode
-  document.getElementById('btn-make-alumni')?.classList.remove('hidden');
+  document.getElementById('btn-make-alumni')?.classList.toggle('hidden', m.status === 'Alumni');
 
   openModal('member-form-modal');
 };
@@ -773,7 +878,7 @@ async function handleConfirmDelete() {
 
 // ==================== 4. MANAGE ERP ACCESS ====================
 window.openManageERP = function (studentId) {
-  const m = activeMembersList.find((item) => String(item.student_id) === String(studentId));
+  const m = [...activeMembersList, ...alumniList].find((item) => String(item.student_id) === String(studentId));
   if (!m) return;
 
   document.getElementById('erp-target-identifier').value = m.student_id;
@@ -801,6 +906,10 @@ window.openManageERP = function (studentId) {
     if (roleSelect) roleSelect.value = 'PENGURUS';
   }
 
+  if (roleSelect) {
+    roleSelect.disabled = m.status === 'Alumni';
+    if (roleSelect.disabled) roleSelect.value = 'SUPERADMIN';
+  }
   openModal('manage-erp-modal');
   initIcons();
 };
@@ -809,7 +918,7 @@ async function handleSaveERP() {
   const identifier = document.getElementById('erp-target-identifier').value;
   const password = document.getElementById('erp-modal-password').value.trim();
   const role = document.getElementById('erp-modal-role').value;
-  const m = activeMembersList.find((item) => String(item.student_id) === String(identifier));
+  const m = [...activeMembersList, ...alumniList].find((item) => String(item.student_id) === String(identifier));
 
   if (!password) {
     showToast('Password harus diisi (minimal 8 karakter)!', 'error');
@@ -849,7 +958,8 @@ async function handleSaveERP() {
       const data = await res.json();
       showToast(data.message || 'Hak akses ERP berhasil diperbarui!', 'success');
       closeModal('manage-erp-modal');
-      await fetchMembersFromBackend();
+      if (m?.status === 'Alumni') await fetchAlumniFromBackend();
+      else await fetchMembersFromBackend();
     } else {
       const err = await res.json();
       showToast(`Gagal: ${err.detail || 'Terjadi kesalahan'}`, 'error');
@@ -863,7 +973,7 @@ async function handleSaveERP() {
 
 async function handleRevokeERP() {
   const identifier = document.getElementById('erp-target-identifier').value;
-  const m = activeMembersList.find((item) => String(item.student_id) === String(identifier));
+  const m = [...activeMembersList, ...alumniList].find((item) => String(item.student_id) === String(identifier));
   const name = m ? m.full_name : identifier;
 
   if (!confirm(`Apakah Anda yakin ingin mencabut hak akses login ERP untuk ${name}? Akun pengurus ini tidak akan bisa login lagi.`)) {
@@ -885,7 +995,8 @@ async function handleRevokeERP() {
       const data = await res.json();
       showToast(data.message || 'Akses ERP berhasil dicabut!', 'success');
       closeModal('manage-erp-modal');
-      await fetchMembersFromBackend();
+      if (m?.status === 'Alumni') await fetchAlumniFromBackend();
+      else await fetchMembersFromBackend();
     } else {
       const err = await res.json();
       showToast(`Gagal mencabut akses: ${err.detail || 'Terjadi kesalahan'}`, 'error');
@@ -999,7 +1110,16 @@ function closeModal(id) {
 
 // ==================== DOM INIT ====================
 document.addEventListener('DOMContentLoaded', async () => {
-  if (!(await initCRMLayout('members', 'Manajemen Anggota & Alumni'))) return;
+  currentMemberManager = await initCRMLayout('members', 'Manajemen Anggota & Alumni');
+  if (!currentMemberManager) return;
+  const alumniDialog = document.getElementById('alumni-profile-dialog');
+  const alumniClose = document.getElementById('alumni-editor-close');
+  alumniClose.addEventListener('click', () => alumniDialog.close());
+  alumniDialog.addEventListener('close', () => alumniProfileRequest?.abort());
+  alumniDialog.addEventListener('cancel', (event) => {
+    if (alumniClose.disabled) event.preventDefault();
+  });
+  document.getElementById('alumni-profile-form').addEventListener('submit', saveAlumniProfile);
   document.getElementById('form-avatar-file')?.addEventListener('change', (event) => {
     uploadMemberAvatar(event.target.files?.[0]);
   });

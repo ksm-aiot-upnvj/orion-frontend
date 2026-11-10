@@ -19,6 +19,7 @@ export const API_ROUTES = {
   publicMembers: '/members/public',
   memberImports: '/members/imports',
   member: (id) => `/members/${seg(id)}`,
+  alumniProfile: (id) => `/members/${seg(id)}/alumni-profile`,
   memberAccess: (id) => `/members/${seg(id)}/access`,
   memberPassword: (id) => `/members/${seg(id)}/password`,
 
