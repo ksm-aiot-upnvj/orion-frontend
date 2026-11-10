@@ -131,6 +131,21 @@
       </div>
     </div>
 
+    <section id="registration-export-tools" class="card-institutional hidden p-4" aria-label="Ekspor pendaftar">
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="registration-export-format" class="text-xs font-semibold text-[#D8B4FE]">Format ekspor</label>
+        <select id="registration-export-format" class="input-institutional w-auto px-3 py-2 text-xs">
+          <option value="csv" class="bg-[#240d42]">CSV</option>
+          <option value="xlsx" class="bg-[#240d42]">Excel (.xlsx)</option>
+        </select>
+        <button type="button" id="export-filtered-registrations" disabled
+          class="btn-primary-purple text-xs disabled:opacity-50">Ekspor hasil filter (0)</button>
+        <button type="button" id="export-selected-registrations" disabled
+          class="btn-secondary text-xs disabled:opacity-50">Ekspor baris terpilih (0)</button>
+      </div>
+      <p class="mt-2 text-[11px] text-[#D8B4FE]">Baris terpilih mencakup pilihan dari filter sebelumnya.</p>
+    </section>
+
     <!-- Candidate Applications Table (Section 14) -->
     <div class="card-institutional overflow-hidden">
       <div class="p-4 border-b border-[#561F99] bg-[#301057]/60 flex items-center justify-between">

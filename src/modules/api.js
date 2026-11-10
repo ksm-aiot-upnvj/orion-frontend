@@ -24,6 +24,7 @@ export const API_ROUTES = {
   memberPassword: (id) => `/members/${seg(id)}/password`,
 
   registrations: '/registrations',
+  registrationExport: '/registrations/export',
   registrationBulkDelete: '/registrations/bulk-delete',
   intakeStatus: '/registrations/intake-status',
   registration: (id) => `/registrations/${seg(id)}`,

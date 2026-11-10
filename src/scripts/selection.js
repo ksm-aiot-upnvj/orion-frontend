@@ -166,6 +166,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const searchInput = document.getElementById('admin-search-reg');
   const filterStatusSelect = document.getElementById('admin-filter-status');
   const refreshRegistrationsBtn = document.getElementById('refresh-registrations-btn');
+  const exportFilteredBtn = document.getElementById('export-filtered-registrations');
+  const exportSelectedBtn = document.getElementById('export-selected-registrations');
+  const exportFormat = document.getElementById('registration-export-format');
+  let exporting = false;
+  let loading = false;
+  if (canManageSelection) {
+    document.getElementById('registration-export-tools')?.classList.remove('hidden');
+  }
 
   // Bulk Selection Elements
   const selectAllCheckbox = document.getElementById('select-all-reg');
@@ -265,6 +273,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Load Registrations directly from Database
   async function loadRegistrations() {
+    loading = true;
+    updateExportControls(getFilteredRegistrations().length);
     if (refreshRegistrationsBtn) {
       refreshRegistrationsBtn.disabled = true;
       refreshRegistrationsBtn.classList.add('opacity-60', 'cursor-wait');
@@ -278,6 +288,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       const res = await fetch(apiUrl(API_ROUTES.registrations), { headers: { Authorization: 'Bearer ' + token } });
       if (!res.ok) throw new Error('Registrations request failed: ' + res.status);
       registrationsList = await res.json();
+      const availableIds = new Set(registrationsList.map(r => String(r.id)));
+      for (const id of selectedRegIds) {
+        if (!availableIds.has(id)) selectedRegIds.delete(id);
+      }
       loadFailed = false;
     } catch (err) {
       console.error('Registrations request failed:', err);
@@ -285,6 +299,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       selectedRegIds.clear();
       loadFailed = true;
     }
+    loading = false;
     renderStats();
     renderTable();
 
@@ -317,8 +332,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (statRejected) statRejected.textContent = rejected;
   }
 
+  function updateExportControls(filteredCount) {
+    exportFilteredBtn.disabled = !canManageSelection || loading || exporting || filteredCount === 0;
+    exportSelectedBtn.disabled = !canManageSelection || loading || exporting || selectedRegIds.size === 0;
+    exportFilteredBtn.textContent = `Ekspor hasil filter (${filteredCount})`;
+    exportSelectedBtn.textContent = `Ekspor baris terpilih (${selectedRegIds.size})`;
+  }
+
+  async function exportRegistrations(ids) {
+    if (!canManageSelection || loading || exporting || !ids.length) return;
+    exporting = true;
+    updateExportControls(getFilteredRegistrations().length);
+    const format = exportFormat.value;
+    try {
+      const token = await getValidAccessToken();
+      if (!token) throw new Error('Sesi tidak tersedia. Silakan masuk kembali.');
+      const res = await fetch(apiUrl(API_ROUTES.registrationExport), {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ format, registration_ids: ids }),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(typeof error.detail === 'string' ? error.detail : 'Gagal mengekspor data pendaftar.');
+      }
+
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta' }).format(new Date());
+      link.href = url;
+      link.download = `seleksi-anggota-${date}.${format}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`${ids.length} pendaftar berhasil diekspor.`, 'success');
+    } catch (error) {
+      showToast(error.message || 'Gagal mengekspor data pendaftar.', 'error');
+    } finally {
+      exporting = false;
+      updateExportControls(getFilteredRegistrations().length);
+    }
+  }
+
   function updateBulkUI(filteredList) {
     const count = selectedRegIds.size;
+    updateExportControls(filteredList.length);
     if (bulkSelectedCount) bulkSelectedCount.textContent = count;
     if (count > 0) {
       bulkActionBar?.classList.remove('hidden');
@@ -344,6 +401,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  function getFilteredRegistrations() {
+    const search = searchInput?.value.toLowerCase().trim() || '';
+    const statusFilter = (filterStatusSelect?.value || 'all').toLowerCase();
+
+    return registrationsList.filter(r => {
+      const matchSearch = (r.full_name || '').toLowerCase().includes(search) || (r.student_id || '').toLowerCase().includes(search);
+      const rNorm = getNormalizedStatus(r.status).toLowerCase();
+      const matchStatus = statusFilter === 'all' || rNorm === statusFilter || (statusFilter === 'approved' && rNorm === 'accepted');
+      return matchSearch && matchStatus;
+    });
+  }
+
   function renderTable() {
     if (!tbody) return;
     if (loadFailed) {
@@ -351,16 +420,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       updateBulkUI([]);
       return;
     }
-    const search = searchInput?.value.toLowerCase().trim() || '';
-    const statusFilter = (filterStatusSelect?.value || 'all').toLowerCase();
-
-    const filtered = registrationsList.filter(r => {
-      const matchSearch = (r.full_name || '').toLowerCase().includes(search) || (r.student_id || '').toLowerCase().includes(search);
-      const rNorm = getNormalizedStatus(r.status).toLowerCase();
-      const matchStatus = statusFilter === 'all' || rNorm === statusFilter || (statusFilter === 'approved' && rNorm === 'accepted');
-      return matchSearch && matchStatus;
-    });
-
+    const filtered = getFilteredRegistrations();
     if (filtered.length === 0) {
       tbody.innerHTML = `
         <tr>
@@ -768,15 +828,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Bulk Selection Event Listeners
   selectAllCheckbox?.addEventListener('change', () => {
-    const search = searchInput?.value.toLowerCase().trim() || '';
-    const statusFilter = (filterStatusSelect?.value || 'all').toLowerCase();
-    const filtered = registrationsList.filter(r => {
-      const matchSearch = (r.full_name || '').toLowerCase().includes(search) || (r.student_id || '').toLowerCase().includes(search);
-      const rNorm = getNormalizedStatus(r.status).toLowerCase();
-      const matchStatus = statusFilter === 'all' || rNorm === statusFilter || (statusFilter === 'approved' && rNorm === 'accepted');
-      return matchSearch && matchStatus;
-    });
-
+    const filtered = getFilteredRegistrations();
     if (selectAllCheckbox.checked) {
       filtered.forEach(r => selectedRegIds.add(String(r.id)));
     } else {
@@ -784,6 +836,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     renderTable();
   });
+
+  exportFilteredBtn.addEventListener('click', () => {
+    exportRegistrations(getFilteredRegistrations().map(r => String(r.id)));
+  });
+  exportSelectedBtn.addEventListener('click', () => exportRegistrations([...selectedRegIds]));
 
   btnCancelBulk?.addEventListener('click', () => {
     selectedRegIds.clear();
