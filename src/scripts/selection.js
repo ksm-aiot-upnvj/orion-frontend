@@ -1,21 +1,16 @@
 import { initIcons, safeLinkUrl, showToast } from '../modules/ui.js';
 import { initCRMLayout } from '../modules/crm-layout.js';
-import { getAuthToken, getAuthUser } from '../modules/auth.js';
+import { getAuthToken, getValidAccessToken } from '../modules/auth.js';
 import { API_ROUTES, apiUrl } from '../modules/api.js';
 
 
 let registrationsList = [];
 let selectedReg = null;
 
-document.addEventListener('DOMContentLoaded', () => {
-  // Initialize Unified CRM Layout (with Auth Route Guard)
-  initCRMLayout('selection', 'Seleksi Calon Anggota');
-
-  // RBAC Check for BPH / PSDM Intake Control Button
-  const currentUser = getAuthUser() || { role: 'SUPERADMIN' };
-  const canManageSelection = currentUser.is_superadmin ||
-    ['SUPERADMIN', 'ADMIN_BPH', 'Ketua', 'Wakil Ketua'].includes(currentUser.role) ||
-    currentUser.division === 'PSDM';
+document.addEventListener('DOMContentLoaded', async () => {
+  const currentUser = await initCRMLayout('selection', 'Seleksi Calon Anggota');
+  if (!currentUser) return;
+  const canManageSelection = currentUser.can_manage_recruitment;
 
   const intakeBtn = document.getElementById('open-intake-control-btn');
   const intakeModal = document.getElementById('intake-control-modal');
@@ -179,6 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnCancelBulk = document.getElementById('btn-cancel-bulk');
   const btnBulkDelete = document.getElementById('btn-bulk-delete');
   const selectedRegIds = new Set();
+  let loadFailed = false;
 
   // Stats Elements
   const statTotal = document.getElementById('stat-total-reg');
@@ -277,20 +273,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      const token = getAuthToken();
-      const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
-      const res = await fetch(apiUrl(API_ROUTES.registrations), { headers });
-      if (res.ok) {
-        registrationsList = await res.json();
-      } else {
-        const err = await res.json().catch(() => ({}));
-        registrationsList = [];
-        console.warn('Backend returned error for registrations:', err);
-      }
+      const token = await getValidAccessToken();
+      if (!token) throw new Error('Sesi tidak tersedia');
+      const res = await fetch(apiUrl(API_ROUTES.registrations), { headers: { Authorization: 'Bearer ' + token } });
+      if (!res.ok) throw new Error('Registrations request failed: ' + res.status);
+      registrationsList = await res.json();
+      loadFailed = false;
     } catch (err) {
-      console.error('Database connection error:', err);
+      console.error('Registrations request failed:', err);
       registrationsList = [];
-      showToast('Gagal memuat data pendaftaran dari server.', 'error');
+      selectedRegIds.clear();
+      loadFailed = true;
     }
     renderStats();
     renderTable();
@@ -353,6 +346,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderTable() {
     if (!tbody) return;
+    if (loadFailed) {
+      tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-sm text-white">Gagal memuat pendaftar. Gunakan Muat Ulang Data untuk mencoba lagi.</td></tr>';
+      updateBulkUI([]);
+      return;
+    }
     const search = searchInput?.value.toLowerCase().trim() || '';
     const statusFilter = (filterStatusSelect?.value || 'all').toLowerCase();
 

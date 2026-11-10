@@ -60,8 +60,8 @@ window.previewLetter = function(index) {
   showToast(`Surat ${item.noSurat} dimuat ke Kop Previewer!`, 'info');
 };
 
-document.addEventListener('DOMContentLoaded', () => {
-  initCRMLayout('archive', 'Arsip & Persuratan');
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!(await initCRMLayout('archive', 'Arsip & Persuratan'))) return;
   renderArchiveList();
 
   const searchInput = document.getElementById('search-archive-input');

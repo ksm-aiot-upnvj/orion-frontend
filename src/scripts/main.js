@@ -1,5 +1,5 @@
 import { animateCounters, initIcons, initThemeEngine, resolveAvatarUrl, showToast } from '../modules/ui.js';
-import { getAuthUser, login, logout } from '../modules/auth.js';
+import { initPublicSessionLinks, login } from '../modules/auth.js';
 import { initialProjectsData } from '../modules/data.js';
 import { API_ROUTES, PAGE_URLS, apiUrl } from '../modules/api.js';
 
@@ -464,38 +464,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // Update Navbar UI based on active login session
-  const currentUser = getAuthUser();
-  const desktopLoginArea = document.getElementById('desktop-login-area');
-  const mobileLoginArea = document.getElementById('mobile-login-area');
-
-  if (currentUser) {
-    if (desktopLoginArea) {
-      desktopLoginArea.innerHTML = `
-        <div class="flex items-center space-x-2">
-          <a href="${PAGE_URLS.selection}"
-            class="text-xs font-bold px-3 py-1.5 rounded-lg bg-white text-[#301057] hover:bg-purple-50 transition-colors flex items-center space-x-1.5 shadow-sm">
-            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 text-[#301057]"></i>
-            <span>Dashboard </span>
-          </a>
-          <button type="button" id="btn-quick-logout" title="Logout"
-            class="p-1.5 rounded-lg bg-white/10 text-purple-100 hover:text-white hover:bg-red-900/60 border border-white/20 transition-colors">
-            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-          </button>
-        </div>
-      `;
-    }
-    if (mobileLoginArea) {
-      mobileLoginArea.innerHTML = `
-        <a href="${PAGE_URLS.selection}"
-          class="w-full text-center py-2 rounded-lg bg-white text-[#301057] font-bold text-xs block">
-          Masuk Dashboard
-        </a>
-      `;
-    }
-    document.getElementById('btn-quick-logout')?.addEventListener('click', logout);
-    initIcons();
-  }
+  const session = await initPublicSessionLinks();
 
   // Login Modal Handlers
   const loginModal = document.getElementById('login-modal');
@@ -503,7 +472,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const closeLoginBtn = document.getElementById('close-login-modal');
   const loginForm = document.getElementById('login-form');
 
-  if (urlParams.get('open_login') === '1' || urlParams.get('login_required') === '1') {
+  if (session.status !== 'valid' && (urlParams.get('open_login') === '1' || urlParams.get('login_required') === '1')) {
     loginModal?.classList.remove('hidden');
     loginModal?.classList.add('flex');
     loginModal?.classList.remove('opacity-0');
@@ -557,7 +526,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const password = passwordInput?.value;
 
     if (!nim || !password) return;
+    const submit = loginForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
     const result = await login(nim, password);
+    if (!result.success) submit.disabled = false;
 
     if (result.success) {
       showToast(`Login Berhasil! Selamat datang, ${result.user.full_name}.`, 'success');

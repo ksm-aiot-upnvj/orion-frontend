@@ -89,8 +89,8 @@ window.handleReturn = function(id) {
   showToast(`Simulasi: 1 unit ${item.name} berhasil dikembalikan ke Lab.`, 'success');
 };
 
-document.addEventListener('DOMContentLoaded', () => {
-  initCRMLayout('inventory', 'Inventaris Hardware & Lab');
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!(await initCRMLayout('inventory', 'Inventaris Hardware & Lab'))) return;
   renderInventory();
 
   const searchInput = document.getElementById('search-inventory-input');

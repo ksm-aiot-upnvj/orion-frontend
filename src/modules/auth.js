@@ -1,5 +1,5 @@
-import { showToast } from './ui.js';
-import { API_ROUTES, apiUrl } from './api.js';
+import { initIcons, showToast } from './ui.js';
+import { API_ROUTES, PAGE_URLS, apiUrl } from './api.js';
 
 const AUTH_USER_KEY = 'aiot_auth_user';
 const AUTH_TOKEN_KEY = 'aiot_auth_token';
@@ -8,7 +8,6 @@ const APP_BASE_URL = import.meta.env.BASE_URL;
 
 let sessionTimerId = null;
 let sessionCheckIntervalId = null;
-let isRefreshing = false;
 let refreshPromise = null;
 let visibilityRefreshHandler = null;
 
@@ -104,150 +103,148 @@ export function clearAuthSession() {
   }
 }
 
-/**
- * Refresh current access token using the 7-day refresh token
- * Seamlessly extends user session without prompting re-login
- */
-export async function refreshSession() {
+async function renewSession() {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
+  if (isTokenExpired(refreshToken)) return 'expired';
+  if (refreshPromise) return refreshPromise;
 
-  // Prevent multiple concurrent refresh calls
-  if (isRefreshing && refreshPromise) {
-    return refreshPromise;
-  }
-
-  isRefreshing = true;
   refreshPromise = (async () => {
     try {
       const res = await fetch(apiUrl(API_ROUTES.refresh), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ refresh_token: refreshToken })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken }),
       });
-
-      if (!res.ok) {
-        return false;
-      }
+      if (res.status === 401 || res.status === 403) return 'expired';
+      if (!res.ok) return 'unavailable';
 
       const data = await res.json();
-      if (!data.access_token) return false;
+      // Logout or another login may have happened while the request was pending.
+      if (getRefreshToken() !== refreshToken) {
+        return isTokenExpired() ? 'expired' : 'valid';
+      }
+      if (isTokenExpired(data.access_token || null)) return 'unavailable';
       localStorage.setItem(AUTH_TOKEN_KEY, data.access_token);
-      if (data.refresh_token) {
-        localStorage.setItem(AUTH_REFRESH_TOKEN_KEY, data.refresh_token);
-      }
-      if (data.user) {
-        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(data.user));
-      }
-      return true;
-    } catch (err) {
-      console.warn('Gagal memperpanjang sesi via refresh token:', err);
-      return false;
+      if (data.refresh_token) localStorage.setItem(AUTH_REFRESH_TOKEN_KEY, data.refresh_token);
+      return 'valid';
+    } catch {
+      return 'unavailable';
     } finally {
-      isRefreshing = false;
       refreshPromise = null;
     }
   })();
-
   return refreshPromise;
 }
 
-/**
- * Check if a valid session exists (either access token or valid refresh token)
- */
-export function isAuthenticated() {
-  const user = getAuthUser();
-  const token = getAuthToken();
-  const refreshToken = getRefreshToken();
-  return !!user && ((!!token && !isTokenExpired(token)) || (!!refreshToken && !isTokenExpired(refreshToken)));
-}
-
-/** Return a usable access token, refreshing it first when it has expired. */
 export async function getValidAccessToken() {
-  let token = getAuthToken();
-  if (token && !isTokenExpired(token)) return token;
-  if (!(await refreshSession())) return null;
-  token = getAuthToken();
-  return token && !isTokenExpired(token) ? token : null;
+  if (!isTokenExpired()) return getAuthToken();
+  return (await renewSession()) === 'valid' ? getAuthToken() : null;
 }
 
-/**
- * Perform login using NIM/Email & Password against backend API
- * Saves both 30-minute access_token and 7-day refresh_token.
- */
+async function validateERPSession(token) {
+  const res = await fetch(apiUrl(API_ROUTES.session), {
+    headers: { Authorization: 'Bearer ' + token },
+  });
+  if (res.status === 401) return { status: 'expired' };
+  if (res.status === 403) return { status: 'denied' };
+  if (!res.ok) return { status: 'unavailable' };
+  return { status: 'valid', user: await res.json() };
+}
+
+export async function restoreSession() {
+  const initialToken = getAuthToken();
+  const initialRefresh = getRefreshToken();
+  if (!initialToken && !initialRefresh) return { status: 'guest' };
+
+  try {
+    if (isTokenExpired(initialToken)) {
+      const status = await renewSession();
+      if (status !== 'valid') {
+        if (status === 'expired' && getRefreshToken() === initialRefresh) clearAuthSession();
+        return { status };
+      }
+    }
+
+    const token = getAuthToken();
+    const result = await validateERPSession(token);
+    if (token !== getAuthToken()) {
+      return getAuthToken() ? restoreSession() : { status: 'guest' };
+    }
+    if (result.status === 'valid') {
+      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(result.user));
+    } else if (result.status === 'denied' || result.status === 'expired') {
+      clearAuthSession();
+    }
+    return result;
+  } catch {
+    return { status: 'unavailable' };
+  }
+}
+
 export async function login(studentId, password) {
   try {
     const res = await fetch(apiUrl(API_ROUTES.login), {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        student_id: studentId.trim(),
-        password: password
-      })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ student_id: studentId.trim(), password }),
     });
-
-    if (res.ok) {
-      const data = await res.json();
-      const user = data.user;
-
-      if (user) {
-        if (!user.is_active) {
-          return {
-            success: false,
-            message: 'Akun Anda saat ini tidak aktif. Silakan hubungi admin untuk bantuan.'
-          };
-        }
-
-        // Store tokens
-        if (data.access_token) {
-          localStorage.setItem(AUTH_TOKEN_KEY, data.access_token);
-        }
-        if (data.refresh_token) {
-          localStorage.setItem(AUTH_REFRESH_TOKEN_KEY, data.refresh_token);
-        }
-        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
-
-        if (user.is_superadmin === true) {
-          return {
-            success: true,
-            user: user,
-            message: 'Login berhasil sebagai SUPERADMIN. Anda memiliki akses penuh ke sistem.'
-          };
-        }
-
-        const restrictedRoles = ['Anggota', 'Guest'];
-        if (restrictedRoles.includes(user.role)) {
-          clearAuthSession();
-          return {
-            success: false,
-            message: 'Akses Ditolak: Akun Anda tidak memiliki hak akses ke CRM Internal.'
-          };
-        }
-
-        return { success: true, user: user };
-      }
-
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
       return {
         success: false,
-        message: 'Gagal mendapatkan informasi pengguna. Silakan coba lagi.'
+        message: typeof data.detail === 'string' ? data.detail : 'Gagal login. Silakan coba lagi.',
       };
     }
+    if (!data.access_token) return { success: false, message: 'Server tidak memberikan sesi login.' };
 
-    const errData = await res.json().catch(() => ({}));
-    return {
-      success: false,
-      message: errData.detail || 'NIM / Password tidak valid. Silakan coba lagi.'
-    };
+    const session = await validateERPSession(data.access_token);
+    if (session.status !== 'valid') {
+      const message = session.status === 'denied'
+        ? 'Akun Anda tidak memiliki hak akses ke ERP.'
+        : 'Sesi login gagal diverifikasi. Silakan coba lagi.';
+      return { success: false, message };
+    }
+
+    localStorage.setItem(AUTH_TOKEN_KEY, data.access_token);
+    if (data.refresh_token) {
+      localStorage.setItem(AUTH_REFRESH_TOKEN_KEY, data.refresh_token);
+    } else {
+      localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+    }
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(session.user));
+    return { success: true, user: session.user };
   } catch {
-    return {
-      success: false,
-      message: 'Gagal terhubung ke server autentikasi backend.'
-    };
+    return { success: false, message: 'Gagal terhubung ke server autentikasi.' };
   }
+}
+
+export async function initPublicSessionLinks() {
+  const session = await restoreSession();
+  if (session.status === 'unavailable') {
+    showToast('Sesi belum dapat diperiksa. Muat ulang halaman untuk mencoba lagi.', 'warning');
+  }
+  if (session.status !== 'valid') return session;
+
+  for (const areaId of ['desktop-login-area', 'mobile-login-area']) {
+    const area = document.getElementById(areaId);
+    if (!area) continue;
+    const link = document.createElement('a');
+    link.href = PAGE_URLS.selection;
+    link.className = 'inline-flex justify-center rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#301057] hover:bg-purple-50';
+    if (areaId === 'mobile-login-area') link.classList.add('w-full');
+    link.textContent = 'Masuk Dashboard';
+    area.replaceChildren(link);
+    if (areaId === 'desktop-login-area') {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ml-2 rounded-lg border border-white/20 px-3 py-2 text-xs text-white hover:bg-red-900/60';
+      button.textContent = 'Keluar';
+      button.addEventListener('click', () => logout());
+      area.appendChild(button);
+    }
+  }
+  initIcons();
+  return session;
 }
 
 /**
@@ -263,69 +260,31 @@ export function logout(redirect = true) {
   }
 }
 
-/**
- * Route guard: Protect internal CRM pages from unauthenticated or expired access
- */
-export function requireAuth() {
-  const user = getAuthUser();
-  const token = getAuthToken();
-  const refreshToken = getRefreshToken();
+export async function requireAuth() {
+  const session = await restoreSession();
+  if (session.status === 'valid') return session.user;
 
-  if (!user || (!token && !refreshToken)) {
-    showToast('Akses Dibatasi: Silakan login sebagai Pengurus KSM.', 'error');
-    setTimeout(() => {
-      window.location.href = `${APP_BASE_URL}?login_required=1`;
-    }, 600);
-    return false;
+  if (session.status === 'unavailable') {
+    const notice = document.createElement('div');
+    notice.className = 'mx-4 my-6 rounded-xl border border-purple-700 bg-[#240d42] p-5 text-sm text-white';
+    notice.setAttribute('role', 'alert');
+    notice.textContent = 'Sesi gagal diperiksa. Periksa koneksi dan coba lagi. ';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn-primary-purple ml-2';
+    retry.textContent = 'Coba lagi';
+    retry.addEventListener('click', () => window.location.reload());
+    notice.appendChild(retry);
+    document.body.prepend(notice);
+    return null;
   }
 
-  if (isTokenExpired(token)) {
-    if (refreshToken && !isTokenExpired(refreshToken)) {
-      // Proactively refresh in background
-      refreshSession();
-      return true;
-    }
-
-    clearAuthSession();
-    showToast('Sesi Anda telah berakhir. Silakan login kembali.', 'warning');
-    setTimeout(() => {
-      window.location.href = `${APP_BASE_URL}?login_required=1&expired=1`;
-    }, 600);
-    return false;
-  }
-
-  if (user.is_superadmin === true) {
-    return true;
-  }
-
-  const allowedRoles = [
-    'SUPERADMIN',
-    'Ketua',
-    'Wakil Ketua',
-    'Sekretaris',
-    'Bendahara',
-    'Kepala Divisi',
-    'Staff'
-  ];
-
-  if (!allowedRoles.includes(user.role)) {
-    showToast(`Akses Ditolak: Role "${user.role || 'Tidak Dikenal'}" tidak memiliki hak akses ke CRM Internal.`, 'error');
-    logout();
-    return false;
-  }
-
-  return true;
+  const expired = session.status === 'expired' ? '&expired=1' : '';
+  window.location.replace(APP_BASE_URL + '?login_required=1' + expired);
+  return null;
 }
 
-/**
- * Real-time Proactive Session Expiry Watcher
- * Proactively refreshes the 30-minute access token 2 minutes before it expires
- * using the 7-day refresh token, ensuring seamless uninterrupted user sessions.
- */
 export function initSessionWatcher(onSessionExpired) {
-  const token = getAuthToken();
-  if (!token) return;
-
   if (sessionTimerId) clearTimeout(sessionTimerId);
   if (sessionCheckIntervalId) clearInterval(sessionCheckIntervalId);
   if (visibilityRefreshHandler) {
@@ -333,51 +292,19 @@ export function initSessionWatcher(onSessionExpired) {
     document.removeEventListener('visibilitychange', visibilityRefreshHandler);
   }
 
-  const remaining = getTokenRemainingTime(token);
-  // Auto-refresh 2 minutes before access token expiry
-  const refreshThreshold = 2 * 60 * 1000;
-  const timeToRefresh = Math.max(1000, remaining - refreshThreshold);
-
-  sessionTimerId = setTimeout(async () => {
-    const refreshed = await refreshSession();
-    if (refreshed) {
-      // Sesi berhasil diperpanjang, arm ulang session watcher
+  async function refreshIfNeeded() {
+    if (document.visibilityState === 'hidden' || getTokenRemainingTime() > 120_000) return;
+    const status = await renewSession();
+    if (status === 'valid') {
       initSessionWatcher(onSessionExpired);
-    } else {
-      if (isTokenExpired(getAuthToken())) {
-        if (typeof onSessionExpired === 'function') {
-          onSessionExpired();
-        }
-      }
-    }
-  }, timeToRefresh);
-
-  // Fallback periodic check every 30 seconds
-  sessionCheckIntervalId = setInterval(async () => {
-    const currentToken = getAuthToken();
-    if (isTokenExpired(currentToken)) {
-      const refreshed = await refreshSession();
-      if (!refreshed) {
-        clearInterval(sessionCheckIntervalId);
-        if (sessionTimerId) clearTimeout(sessionTimerId);
-        if (typeof onSessionExpired === 'function') {
-          onSessionExpired();
-        }
-      }
-    }
-  }, 30000);
-
-  // Browser timers can be suspended in background tabs. Re-check the session as soon as
-  // the user returns so an expired access token does not leave API requests using a stale JWT.
-  visibilityRefreshHandler = async () => {
-    if (document.visibilityState === 'hidden') return;
-    const validToken = await getValidAccessToken();
-    if (validToken) {
-      initSessionWatcher(onSessionExpired);
-    } else if (typeof onSessionExpired === 'function') {
+    } else if (status === 'expired' && isTokenExpired()) {
       onSessionExpired();
     }
-  };
+  }
+
+  sessionTimerId = setTimeout(refreshIfNeeded, Math.max(1000, getTokenRemainingTime() - 120_000));
+  sessionCheckIntervalId = setInterval(refreshIfNeeded, 30_000);
+  visibilityRefreshHandler = refreshIfNeeded;
   window.addEventListener('focus', visibilityRefreshHandler);
   document.addEventListener('visibilitychange', visibilityRefreshHandler);
 }

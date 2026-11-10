@@ -73,8 +73,8 @@ function renderFinance(search = '', typeFilter = 'all', categoryFilter = 'all') 
   initIcons();
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  initCRMLayout('finance', 'Kas & Keuangan');
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!(await initCRMLayout('finance', 'Kas & Keuangan'))) return;
   renderFinance();
 
   const searchInput = document.getElementById('search-finance-input');

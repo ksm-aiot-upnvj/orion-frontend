@@ -10,6 +10,7 @@ const seg = (value) => encodeURIComponent(String(value));
 export const API_ROUTES = {
   login: '/auth/login',
   refresh: '/auth/refresh',
+  session: '/auth/session',
   me: '/auth/me',
   myPassword: '/auth/me/password',
 

@@ -46,14 +46,13 @@ export function showToast(message, type = 'info') {
     <div class="flex-shrink-0 mr-3">
       <i data-lucide="${iconName}" class="w-4 h-4 ${iconColor}"></i>
     </div>
-    <div class="text-xs font-medium text-gray-800 flex-1 leading-relaxed">
-      ${message}
-    </div>
+    <div class="toast-message text-xs font-medium text-gray-800 flex-1 leading-relaxed"></div>
     <button class="ml-3 text-gray-400 hover:text-gray-600 transition-colors p-1" onclick="this.parentElement.remove()">
       <i data-lucide="x" class="w-3.5 h-3.5"></i>
     </button>
   `;
 
+  toast.querySelector('.toast-message').textContent = message;
   container.appendChild(toast);
   initIcons();
 

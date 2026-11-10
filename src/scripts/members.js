@@ -1,13 +1,14 @@
 import '../style.css';
 import { initCRMLayout } from '../modules/crm-layout.js';
 import { showToast, initIcons, resolveAvatarUrl, safeLinkUrl } from '../modules/ui.js';
-import { getAuthToken } from '../modules/auth.js';
-import { initialAlumniData } from '../modules/data.js';
+import { getAuthToken, getValidAccessToken } from '../modules/auth.js';
 import { API_ROUTES, apiUrl } from '../modules/api.js';
 
 
 let activeMembersList = [];
 let alumniList = [];
+let membersLoadFailed = false;
+let alumniLoadFailed = false;
 let memberToDelete = null;
 let selectedExcelFile = null;
 let pendingAlumniConfirmation = false;
@@ -100,19 +101,17 @@ async function fetchMembersFromBackend() {
   }
 
   try {
-    const token = getAuthToken();
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    const res = await fetch(apiUrl(API_ROUTES.members), { headers });
-
-    if (res.ok) {
-      const members = await res.json();
-      activeMembersList = members.filter((member) => member.status === 'Aktif');
-    } else {
-      activeMembersList = getFallbackMembers();
-    }
-  } catch {
-    activeMembersList = getFallbackMembers();
-    showApiOfflineMessage();
+    const token = await getValidAccessToken();
+    if (!token) throw new Error('Sesi tidak tersedia');
+    const res = await fetch(apiUrl(API_ROUTES.members), { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) throw new Error('Members request failed: ' + res.status);
+    const members = await res.json();
+    activeMembersList = members.filter((member) => member.status === 'Aktif');
+    membersLoadFailed = false;
+  } catch (error) {
+    console.error(error);
+    activeMembersList = [];
+    membersLoadFailed = true;
   }
 
   const tabLabel = document.getElementById('active-members-tab-label');
@@ -128,7 +127,8 @@ async function fetchMembersFromBackend() {
 
 async function fetchAlumniFromBackend() {
   try {
-    const token = getAuthToken();
+    const token = await getValidAccessToken();
+    if (!token) throw new Error('Sesi tidak tersedia');
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const res = await fetch(apiUrl(API_ROUTES.members, { status: 'Alumni' }), { headers });
     if (!res.ok) throw new Error(`Alumni request failed: ${res.status}`);
@@ -146,60 +146,25 @@ async function fetchAlumniFromBackend() {
       project: member.focus_expertise || member.project_experience || 'Belum mengisi profil alumni.',
       linkedin: member.portfolio_url ? safeLinkUrl(member.portfolio_url) : '#',
     }));
-  } catch {
-    // Keep the existing showcase data available only when the backend is offline.
-    alumniList = [...initialAlumniData];
-    showApiOfflineMessage();
+    alumniLoadFailed = false;
+  } catch (error) {
+    console.error(error);
+    alumniList = [];
+    alumniLoadFailed = true;
   }
 
-  renderAlumni();
+  renderAlumni(document.getElementById('search-alumni-input')?.value || '');
 }
 
-function getFallbackMembers() {
-  return [
-    {
-      member_id: 'AIOT-2026-001',
-      student_id: '2210511084',
-      full_name: 'Dzulfikri Adjmal',
-      program_of_study: 'S1 Informatika',
-      email: '2210511084@mahasiswa.upnvj.ac.id',
-      division: 'BPH',
-      role: 'Ketua',
-      intake_period: '2022',
-      interest_track: ['AI', 'IoT Embedded'],
-      status: 'Aktif',
-    },
-    {
-      member_id: 'AIOT-2026-002',
-      student_id: '2210511056',
-      full_name: "Adinda Rizki Sya'bana Diva",
-      program_of_study: 'S1 Informatika',
-      email: '2210511056@mahasiswa.upnvj.ac.id',
-      division: 'BPH',
-      role: 'Wakil Ketua',
-      intake_period: '2022',
-      interest_track: ['Software Engineer & Cloud'],
-      status: 'Aktif',
-    },
-    {
-      member_id: 'AIOT-2026-003',
-      student_id: '2410501116',
-      full_name: 'Clara Ragil Dewanti',
-      program_of_study: 'D3 Sistem Informasi',
-      email: '2410501116@mahasiswa.upnvj.ac.id',
-      division: null,
-      role: 'Anggota',
-      intake_period: '2026',
-      interest_track: ['IoT Embedded'],
-      status: 'Aktif',
-    },
-  ];
-}
-
-// ==================== RENDER MEMBERS TABLE ====================
 function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
   const tbody = document.getElementById('active-members-tbody');
   if (!tbody) return;
+
+  if (membersLoadFailed) {
+    tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-sm text-white">Gagal memuat anggota. <button type="button" id="retry-members" class="underline">Coba lagi</button></td></tr>';
+    document.getElementById('retry-members')?.addEventListener('click', fetchMembersFromBackend);
+    return;
+  }
 
   const search = filterText.trim().toLowerCase();
 
@@ -388,6 +353,12 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
 function renderAlumni(filterText = '') {
   const grid = document.getElementById('alumni-grid');
   if (!grid) return;
+
+  if (alumniLoadFailed) {
+    grid.innerHTML = '<div class="col-span-full py-8 text-center text-sm text-white">Gagal memuat alumni. <button type="button" id="retry-alumni" class="underline">Coba lagi</button></div>';
+    document.getElementById('retry-alumni')?.addEventListener('click', fetchAlumniFromBackend);
+    return;
+  }
 
   const search = filterText.toLowerCase();
   const filtered = alumniList.filter((a) => {
@@ -1028,8 +999,8 @@ function closeModal(id) {
 }
 
 // ==================== DOM INIT ====================
-document.addEventListener('DOMContentLoaded', () => {
-  initCRMLayout('members', 'Manajemen Anggota & Alumni');
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!(await initCRMLayout('members', 'Manajemen Anggota & Alumni'))) return;
   document.getElementById('form-avatar-file')?.addEventListener('change', (event) => {
     uploadMemberAvatar(event.target.files?.[0]);
   });

@@ -401,8 +401,8 @@ function exportLogsJSON() {
   showToast(`${filteredLogs.length} data log berhasil diekspor.`, 'success');
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  initCRMLayout('log', 'Log Aktivitas');
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!(await initCRMLayout('log', 'Log Aktivitas'))) return;
 
   // Search input listener with debouncing
   let searchTimeout = null;

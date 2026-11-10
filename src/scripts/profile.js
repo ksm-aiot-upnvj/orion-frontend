@@ -278,8 +278,8 @@ function setupPasswordChangeForm() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  initCRMLayout('profile', 'Profil & Pengaturan Akun');
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!(await initCRMLayout('profile', 'Profil & Pengaturan Akun'))) return;
   fetchUserProfile();
   setupAvatarGenerator();
   setupProfileAvatarUpload();

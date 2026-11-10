@@ -1,4 +1,4 @@
-import { login } from '../modules/auth.js';
+import { initPublicSessionLinks, login } from '../modules/auth.js';
 import { initIcons, showToast } from '../modules/ui.js';
 import { API_ROUTES, PAGE_URLS, apiUrl } from '../modules/api.js';
 
@@ -604,6 +604,8 @@ document.addEventListener('DOMContentLoaded', () => {
     lastScrollY = currentScrollY;
   });
 
+  initPublicSessionLinks();
+
   // Login Modal Logic
   const loginModal = document.getElementById('login-modal');
   const openLoginBtns = document.querySelectorAll('.open-login-modal');
@@ -658,14 +660,16 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.innerHTML = `<span class="inline-flex items-center space-x-2"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Loading...</span></span>`;
       initIcons();
 
-      const success = await login(studentId, password);
+      const result = await login(studentId, password);
 
       btn.disabled = false;
       btn.innerHTML = originalText;
       initIcons();
 
-      if (success) {
-        window.location.href = PAGE_URLS.members;
+      if (result.success) {
+        window.location.href = PAGE_URLS.selection;
+      } else {
+        showToast(result.message, 'error');
       }
     });
   }

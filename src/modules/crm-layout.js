@@ -1,6 +1,6 @@
 import { initIcons, resolveAvatarUrl } from './ui.js';
 import { PAGE_URLS } from './api.js';
-import { getAuthUser, logout, requireAuth, clearAuthSession, initSessionWatcher } from './auth.js';
+import { logout, requireAuth, clearAuthSession, initSessionWatcher } from './auth.js';
 
 /**
  * Institutional ERP/CRM Layout Renderer with Flowbite-style Rounded Account Dropdown
@@ -8,14 +8,9 @@ import { getAuthUser, logout, requireAuth, clearAuthSession, initSessionWatcher 
  * @param {string} activePage - 'selection' | 'members' | 'inventory' | 'finance' | 'archive'
  * @param {string} pageTitle - Title for the page
  */
-export function initCRMLayout(activePage = 'selection', pageTitle = 'Dashboard') {
-  // Enforce Route Protection for CRM
-  if (!requireAuth()) {
-    return;
-  }
-
-  // requireAuth() guarantees a stored user; the placeholder only avoids crashing on corrupt storage
-  const currentUser = getAuthUser() || { full_name: 'Pengurus', role: '', student_id: '-', division: '' };
+export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashboard') {
+  const currentUser = await requireAuth();
+  if (!currentUser) return null;
 
   const initials = currentUser.full_name
     .split(' ')
@@ -380,4 +375,5 @@ export function initCRMLayout(activePage = 'selection', pageTitle = 'Dashboard')
 
   // Reinitialize Lucide Icons
   initIcons();
+  return currentUser;
 }
