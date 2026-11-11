@@ -8,6 +8,7 @@ import { API_ROUTES, apiUrl } from '../modules/api.js';
 let logsData = [];
 let filteredLogs = [];
 let totalDatabaseLogs = 0;
+let totalFilteredLogs = 0;
 let databaseStats = { total: 0, success: 0, failed: 0, admin_actions: 0 };
 let selectedLog = null;
 let currentLimit = 50;
@@ -15,6 +16,7 @@ let currentOffset = 0;
 let searchQuery = '';
 let actionFilter = 'all';
 let statusFilter = 'all';
+let latestLoadId = 0;
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -118,10 +120,13 @@ function renderLogs() {
   const paginationInfo = document.getElementById('pagination-info');
   if (!tbody) return;
 
+  const hasFilters = Boolean(searchQuery.trim() || actionFilter !== 'all' || statusFilter !== 'all');
+  const firstRow = logsData.length ? currentOffset + 1 : 0;
+  const lastRow = logsData.length ? currentOffset + logsData.length : 0;
   if (paginationInfo) {
-    const firstRow = logsData.length ? currentOffset + 1 : 0;
-    const lastRow = currentOffset + logsData.length;
-    paginationInfo.textContent = `Baris ${firstRow}–${lastRow} dari ${totalDatabaseLogs} total data`;
+    paginationInfo.textContent = hasFilters
+      ? `Hasil ${firstRow}–${lastRow} dari ${totalFilteredLogs} cocok · ${totalDatabaseLogs} total log`
+      : `Baris ${firstRow}–${lastRow} dari ${totalDatabaseLogs} total data`;
   }
 
   if (!Array.isArray(filteredLogs) || filteredLogs.length === 0) {
@@ -136,7 +141,9 @@ function renderLogs() {
         </td>
       </tr>
     `;
-    if (summary) summary.textContent = `Menampilkan ${filteredLogs.length} dari ${logsData.length} data pada halaman ini; total ${totalDatabaseLogs} data di database`;
+    if (summary) summary.textContent = hasFilters
+      ? `0 hasil cocok · ${totalDatabaseLogs} total log`
+      : `Belum ada log aktivitas di database.`;
     initIcons();
     return;
   }
@@ -195,12 +202,9 @@ function renderLogs() {
     `;
   }).join('');
 
-  if (summary) {
-    summary.textContent = `Menampilkan ${logsData.length} dari ${totalDatabaseLogs} data di database`;
-    if (filteredLogs.length !== logsData.length) {
-      summary.textContent += ` (${filteredLogs.length} cocok dengan pencarian/filter)`;
-    }
-  }
+  if (summary) summary.textContent = hasFilters
+    ? `Menampilkan ${filteredLogs.length} hasil pada halaman ini · ${totalFilteredLogs} hasil cocok · ${totalDatabaseLogs} total log`
+    : `Menampilkan ${logsData.length} dari ${totalDatabaseLogs} log`;
 
   // Attach detail button listeners
   tbody.querySelectorAll('.btn-view-detail').forEach((btn) => {
@@ -213,47 +217,8 @@ function renderLogs() {
   initIcons();
 }
 
-function applyFilters() {
-  const query = searchQuery.trim().toLowerCase();
-
-  filteredLogs = logsData.filter((log) => {
-    // Action category filter
-    if (actionFilter !== 'all') {
-      const actionStr = String(log.action || '').toUpperCase();
-      if (!actionStr.startsWith(actionFilter)) return false;
-    }
-
-    // Status filter
-    if (statusFilter !== 'all') {
-      const isSuccess = String(log.status || '').toUpperCase() === 'SUCCESS';
-      if (statusFilter === 'SUCCESS' && !isSuccess) return false;
-      if (statusFilter === 'FAILED' && isSuccess) return false;
-    }
-
-    // Search query filter
-    if (query) {
-      const haystack = [
-        log.actor_name,
-        log.actor_role,
-        superadminLabel(log),
-        log.action,
-        resourceTypeLabel(log.resource_type),
-        resourceInfoLabel(log),
-        log.ip_address,
-        log.user_agent,
-        log.id
-      ].filter(Boolean).join(' ').toLowerCase();
-
-      if (!haystack.includes(query)) return false;
-    }
-
-    return true;
-  });
-
-  renderLogs();
-}
-
 export async function loadLogs() {
+  const loadId = ++latestLoadId;
   const tbody = document.getElementById('audit-log-tbody');
   const summary = document.getElementById('log-summary');
   const prevBtn = document.getElementById('log-prev-btn');
@@ -276,7 +241,13 @@ export async function loadLogs() {
   if (summary) summary.textContent = 'Memuat data...';
 
   try {
-    const url = apiUrl(API_ROUTES.auditLogs, { limit: currentLimit, offset: currentOffset });
+    const url = apiUrl(API_ROUTES.auditLogs, {
+      limit: currentLimit,
+      offset: currentOffset,
+      search: searchQuery.trim(),
+      action_prefix: actionFilter === 'all' ? '' : actionFilter,
+      status: statusFilter === 'all' ? '' : statusFilter,
+    });
     let response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (response.status === 401) {
       token = await getValidAccessToken();
@@ -289,8 +260,11 @@ export async function loadLogs() {
     }
 
     const data = await response.json();
+    if (loadId !== latestLoadId) return;
     logsData = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
     totalDatabaseLogs = Number.isFinite(data.total) ? data.total : logsData.length;
+    totalFilteredLogs = Number.isFinite(data.filtered_total) ? data.filtered_total : totalDatabaseLogs;
+    filteredLogs = logsData;
     databaseStats = data.stats || {
       total: totalDatabaseLogs,
       success: logsData.filter((log) => String(log.status || '').toUpperCase() === 'SUCCESS').length,
@@ -298,16 +272,17 @@ export async function loadLogs() {
       admin_actions: logsData.filter((log) => !String(log.action || '').startsWith('AUTH_')).length
     };
     updateStats();
-    applyFilters();
+    renderLogs();
 
     // Update pagination button states
     if (prevBtn) {
       prevBtn.disabled = currentOffset <= 0;
     }
     if (nextBtn) {
-      nextBtn.disabled = currentOffset + logsData.length >= totalDatabaseLogs;
+      nextBtn.disabled = currentOffset + logsData.length >= totalFilteredLogs;
     }
   } catch (error) {
+    if (loadId !== latestLoadId) return;
     if (tbody) {
       tbody.innerHTML = `
         <tr>
@@ -412,7 +387,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       clearTimeout(searchTimeout);
       searchTimeout = setTimeout(() => {
         searchQuery = e.target.value;
-        applyFilters();
+        currentOffset = 0;
+        loadLogs();
       }, 200);
     });
   }
@@ -420,12 +396,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Filter dropdown listeners
   document.getElementById('log-filter-action')?.addEventListener('change', (e) => {
     actionFilter = e.target.value;
-    applyFilters();
+    currentOffset = 0;
+    loadLogs();
   });
 
   document.getElementById('log-filter-status')?.addEventListener('change', (e) => {
     statusFilter = e.target.value;
-    applyFilters();
+    currentOffset = 0;
+    loadLogs();
   });
 
   document.getElementById('log-limit-select')?.addEventListener('change', (e) => {
