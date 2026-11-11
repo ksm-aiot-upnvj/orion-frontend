@@ -250,9 +250,38 @@ export async function initPublicSessionLinks() {
 /**
  * Logout pengurus session and redirect to landing page
  */
-export function logout(redirect = true) {
+export async function logout(redirect = true) {
+  const hadSession = Boolean(getAuthToken() || getRefreshToken());
+  let serverRevoked = !hadSession;
+
+  if (hadSession) {
+    const accessToken = await getValidAccessToken();
+    if (accessToken) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        const response = await fetch(apiUrl(API_ROUTES.logout), {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          signal: controller.signal,
+          keepalive: true,
+        });
+        serverRevoked = response.ok || response.status === 401;
+      } catch {
+        serverRevoked = false;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+  }
+
   clearAuthSession();
-  showToast('Anda telah berhasil keluar (Logout).', 'info');
+  showToast(
+    serverRevoked
+      ? 'Anda telah logout dan sesi akun dicabut dari server.'
+      : 'Sesi lokal dihapus, tetapi server belum dapat dihubungi untuk mencabut sesi.',
+    serverRevoked ? 'info' : 'warning'
+  );
   if (redirect) {
     setTimeout(() => {
       window.location.href = `${APP_BASE_URL}`;
