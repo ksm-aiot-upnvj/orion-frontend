@@ -593,6 +593,18 @@
 
     <form id="alumni-profile-form" class="mt-4 space-y-4">
       <fieldset class="grid grid-cols-1 gap-3 disabled:opacity-60 sm:grid-cols-2">
+        <div class="flex items-center gap-3 rounded-xl border border-[#561F99] bg-[#150626]/60 p-3 sm:col-span-2">
+          <img id="alumni-avatar-preview" src="" alt="Foto profil alumni"
+            class="h-14 w-14 rounded-full border border-[#7C3AED]/50 bg-[#150626] object-cover" />
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-semibold text-[#D8B4FE]">Foto profil <span class="font-normal text-gray-400">(opsional)</span></p>
+            <label for="alumni-avatar-file" class="mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#561F99] bg-[#301057] px-3 py-2 text-xs font-semibold text-[#D8B4FE] transition-colors hover:bg-[#561F99] hover:text-white">
+              <i data-lucide="camera" class="h-3.5 w-3.5"></i><span>Pilih Foto</span>
+            </label>
+            <input id="alumni-avatar-file" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" />
+            <p id="alumni-avatar-filename" class="mt-1 truncate text-[10px] text-gray-400">Foto saat ini dipertahankan jika tidak diganti. PNG/JPG/WebP, maks. 2MB.</p>
+          </div>
+        </div>
         <label class="space-y-1 text-xs text-[#D8B4FE]">
           <span>Tahun lulus</span>
           <input name="graduation_year" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"

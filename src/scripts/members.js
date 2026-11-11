@@ -16,6 +16,63 @@ let selectedExcelFile = null;
 let pendingAlumniConfirmation = false;
 let selectedAvatarPath = '';
 let currentAvatarPath = '';
+let selectedAlumniAvatarPath = '';
+let currentAlumniAvatarPath = '';
+let alumniAvatarUploading = false;
+
+function setAlumniAvatarPreview(path, seed = 'alumni') {
+  const preview = document.getElementById('alumni-avatar-preview');
+  const filename = document.getElementById('alumni-avatar-filename');
+  if (preview) {
+    preview.src = resolveAvatarUrl(path, seed);
+    preview.onerror = () => {
+      preview.onerror = null;
+      preview.src = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(seed)}&backgroundColor=240d42`;
+    };
+  }
+  if (filename && !alumniAvatarUploading) {
+    filename.textContent = path ? 'Foto saat ini dipertahankan jika tidak diganti. PNG/JPG/WebP, maks. 2MB.' : 'Belum ada foto. PNG/JPG/WebP, maks. 2MB.';
+  }
+}
+
+async function uploadAlumniAvatar(file) {
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) {
+    showToast('Ukuran foto maksimal 2MB.', 'error');
+    return;
+  }
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    showToast('Format foto harus PNG, JPG, atau WebP.', 'error');
+    return;
+  }
+
+  const filename = document.getElementById('alumni-avatar-filename');
+  const fileInput = document.getElementById('alumni-avatar-file');
+  const previousSelection = selectedAlumniAvatarPath;
+  alumniAvatarUploading = true;
+  if (fileInput) fileInput.disabled = true;
+  if (filename) filename.textContent = `Mengunggah ${file.name}...`;
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch(apiUrl(API_ROUTES.avatarUploads), { method: 'POST', body: formData });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'Gagal mengunggah foto profil alumni.');
+    if (!data.path) throw new Error('Server tidak memberikan lokasi foto yang diunggah.');
+    selectedAlumniAvatarPath = data.path;
+    setAlumniAvatarPreview(selectedAlumniAvatarPath, document.getElementById('alumni-editor-name')?.textContent || 'alumni');
+    if (filename) filename.textContent = `✓ ${file.name} · Foto diterapkan setelah disimpan.`;
+    showToast('Foto berhasil diunggah. Simpan profil untuk menerapkan.', 'success');
+  } catch (error) {
+    selectedAlumniAvatarPath = previousSelection;
+    setAlumniAvatarPreview(selectedAlumniAvatarPath || currentAlumniAvatarPath, document.getElementById('alumni-editor-name')?.textContent || 'alumni');
+    if (filename) filename.textContent = error.message;
+    showToast(error.message || 'Gagal mengunggah foto profil alumni.', 'error');
+  } finally {
+    alumniAvatarUploading = false;
+    if (fileInput) fileInput.disabled = false;
+  }
+}
 
 function showApiOfflineMessage() {
   showToast('Layanan API offline / API tidak dapat dijangkau.', 'error');
@@ -397,12 +454,10 @@ function renderAlumni(filterText = '') {
         <span data-alumni-cohort class="badge-status badge-neutral text-[10px]"></span>
         <div class="flex items-center gap-2">
           ${a.has_erp_access ? '<span data-alumni-erp class="badge-status badge-approved text-[10px]"></span>' : ''}
-          ${currentMemberManager?.can_manage_recruitment ? `<button type="button" data-edit-alumni title="Edit Profil Alumni" aria-label="Edit Profil Alumni"
+          ${currentMemberManager?.can_manage_recruitment ? `<button type="button" data-edit-alumni title="Edit Data Alumni" aria-label="Edit Data Alumni"
             class="p-1.5 rounded-lg bg-[#150626] hover:bg-amber-500/20 text-amber-400 hover:text-amber-300 border border-[#561F99]/60 transition-colors">
             <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
           </button>` : ''}
-          ${currentMemberManager?.can_manage_recruitment ? `<button type="button" data-edit-membership title="Edit Data Keanggotaan" aria-label="Edit Data Keanggotaan"
-              class="p-1.5 rounded-lg border border-[#561F99]/60 text-[#C9A4F6]"><i data-lucide="user-round-pen" class="w-3.5 h-3.5"></i></button>` : ''}
           ${currentMemberManager?.role === 'SUPERADMIN' || currentMemberManager?.is_superadmin
             ? `<button type="button" data-manage-alumni-erp title="Kelola Akses ERP" aria-label="Kelola Akses ERP"
                 class="p-1.5 rounded-lg border border-[#561F99]/60 text-[#C9A4F6]"><i data-lucide="key" class="w-3.5 h-3.5"></i></button>` : ''}
@@ -436,7 +491,6 @@ function renderAlumni(filterText = '') {
       link.classList.add('inline-flex');
     }
     card.querySelector('[data-edit-alumni]')?.addEventListener('click', () => openAlumniEditor(alumni));
-    card.querySelector('[data-edit-membership]')?.addEventListener('click', () => window.openEditMember(alumni.student_id));
     card.querySelector('[data-manage-alumni-erp]')?.addEventListener('click', () => window.openManageERP(alumni.student_id));
   });
   initIcons();
@@ -451,6 +505,10 @@ async function openAlumniEditor(alumni) {
   document.getElementById('alumni-editor-name').textContent = alumni.full_name;
   form.reset();
   form.dataset.memberId = alumni.id;
+  currentAlumniAvatarPath = alumni.avatar || '';
+  selectedAlumniAvatarPath = '';
+  alumniAvatarUploading = false;
+  setAlumniAvatarPreview(currentAlumniAvatarPath, alumni.student_id || alumni.full_name || 'alumni');
   fields.disabled = submit.disabled = true;
   message.textContent = 'Memuat profil alumni...';
   const request = new AbortController();
@@ -486,10 +544,16 @@ async function saveAlumniProfile(event) {
   const submit = form.querySelector('button[type="submit"]');
   const close = document.getElementById('alumni-editor-close');
   const message = document.getElementById('alumni-editor-message');
+  if (alumniAvatarUploading) {
+    message.textContent = 'Tunggu sampai foto selesai diunggah.';
+    return;
+  }
   const payload = {};
   for (const input of fields.elements) {
+    if (!input.name) continue;
     payload[input.name] = input.type === 'checkbox' ? input.checked : input.value.trim() || null;
   }
+  if (selectedAlumniAvatarPath) payload.avatar = selectedAlumniAvatarPath;
   if (payload.visibility && !payload.consent_given) {
     message.textContent = 'Persetujuan alumni diperlukan untuk publikasi.';
     return;
@@ -511,7 +575,13 @@ async function saveAlumniProfile(event) {
       throw new Error(typeof data.detail === 'string' ? data.detail : 'Periksa kembali data profil alumni.');
     }
     const alumni = alumniList.find((member) => member.id === id);
-    if (alumni) alumni.alumni_profile = data;
+    if (alumni) {
+      alumni.alumni_profile = data;
+      alumni.avatar = data.avatar || null;
+      alumni.photo = resolveAvatarUrl(data.avatar, alumni.student_id || alumni.full_name || 'alumni');
+    }
+    currentAlumniAvatarPath = data.avatar || '';
+    selectedAlumniAvatarPath = '';
     dialog.close();
     renderAlumni(document.getElementById('search-alumni-input')?.value || '');
     showToast('Profil alumni berhasil diperbarui.', 'success');
@@ -1120,6 +1190,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (alumniClose.disabled) event.preventDefault();
   });
   document.getElementById('alumni-profile-form').addEventListener('submit', saveAlumniProfile);
+  document.getElementById('alumni-avatar-file')?.addEventListener('change', (event) => {
+    uploadAlumniAvatar(event.target.files?.[0]);
+  });
   document.getElementById('form-avatar-file')?.addEventListener('change', (event) => {
     uploadMemberAvatar(event.target.files?.[0]);
   });
