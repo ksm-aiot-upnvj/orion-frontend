@@ -105,21 +105,25 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
     const mobileNavLinksHtml = navItems.map(item => {
       const isActive = item.id === activePage;
       return `
-        <a href="${item.href}" class="w-28 justify-center text-[11px] font-semibold py-1 px-2.5 rounded-lg whitespace-nowrap transition-colors flex items-center space-x-1.5 flex-shrink-0 ${isActive
-          ? 'bg-[#9B5CE8] text-white font-bold border border-[#9B5CE8] shadow-xs'
-          : 'text-[#D8B4FE] hover:text-white bg-[#1E0A38] border border-[#561F99]'
+        <a href="${item.href}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${isActive
+          ? 'bg-[#9B5CE8] text-white font-bold'
+          : 'text-[#D8B4FE] hover:text-white hover:bg-[#301057]'
         }">
-          <i data-lucide="${item.icon}" class="w-3 h-3 ${isActive ? 'text-white' : 'text-[#C9A4F6]'}"></i>
-          <span>${item.shortLabel}</span>
+          <i data-lucide="${item.icon}" class="w-4 h-4 ${isActive ? 'text-white' : 'text-[#C9A4F6]'}"></i>
+          <span>${item.label}</span>
         </a>
       `;
     }).join('');
 
     topbarContainer.innerHTML = `
-      <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center relative gap-2">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between relative gap-2">
         
         <!-- Left: Brand / Title context -->
         <div class="flex items-center space-x-2 sm:space-x-3 min-w-0">
+          <button type="button" id="crm-nav-menu-btn" aria-expanded="false" aria-controls="crm-nav-menu" title="Buka menu navigasi"
+            class="lg:hidden w-9 h-9 rounded-lg border border-[#561F99] bg-[#1E0A38] text-[#D8B4FE] hover:text-white hover:bg-[#301057] flex items-center justify-center focus:ring-2 focus:ring-[#9B5CE8] focus:outline-none transition-colors flex-shrink-0">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
           <a href="${appBaseUrl}" class="flex items-center space-x-2 group min-w-0 flex-shrink">
             <div class="flex items-center space-x-1 flex-shrink-0">
               <img src="${appBaseUrl}Logo_UPNVJ.png" alt="Logo UPNVJ" class="w-6 h-6 sm:w-7 sm:h-7 object-contain flex-shrink-0" />
@@ -136,12 +140,12 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
         </div>
 
         <!-- Center: Quick Nav Modules (Primary Navigation on Navbar - Desktop) -->
-        <nav class="hidden md:flex items-center justify-self-center space-x-1.5 overflow-x-auto py-1">
+        <nav class="hidden lg:flex items-center absolute left-1/2 -translate-x-1/2 space-x-1.5 overflow-x-auto py-1">
           ${desktopNavLinksHtml}
         </nav>
 
         <!-- Right: Rounded Account Avatar with Flowbite-style Dropdown -->
-        <div class="relative flex items-center justify-self-end flex-shrink-0">
+        <div class="relative flex items-center flex-shrink-0 ml-auto">
           <button type="button" id="user-menu-btn" aria-expanded="false" title="Akun Pengurus"
             class="flex items-center text-sm rounded-full p-0.5 focus:ring-4 focus:ring-purple-900/50 focus:outline-none transition-all hover:ring-2 hover:ring-[#9B5CE8]">
             <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border border-[#561F99] bg-[#1E0A38] flex items-center justify-center">
@@ -185,20 +189,6 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
               </li>
             </ul>
 
-            <!-- Mobile Navigation Fallback list -->
-            <div class="md:hidden py-1 border-t border-[#561F99]">
-              <span class="block text-[9px] font-mono text-[#C9A4F6] uppercase tracking-wider px-4 py-1 font-semibold">Modul ERP</span>
-              <ul class="text-xs text-purple-100">
-                ${navItems.map(i => `
-                  <li>
-                    <a href="${i.href}" class="flex items-center justify-between px-4 py-1.5 hover:bg-[#301057] hover:text-white transition-colors ${i.id === activePage ? 'font-bold text-white bg-[#9B5CE8]' : ''}">
-                      <span>${i.label}</span>
-                    </a>
-                  </li>
-                `).join('')}
-              </ul>
-            </div>
-
             <!-- Logout Action -->
             <div class="py-1 rounded-b-xl">
               <button type="button" id="dropdown-logout-btn"
@@ -213,9 +203,11 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
 
       </div>
 
-      <!-- Mobile Sub-Navigation Bar (Touch-Scrollable Ribbon) -->
-      <div class="md:hidden flex items-center space-x-1.5 overflow-x-auto px-3 py-1.5 border-t border-[#561F99] bg-[#0F051D] no-scrollbar shadow-inner touch-pan-x">
-        ${mobileNavLinksHtml}
+      <!-- Responsive Burger Navigation -->
+      <nav id="crm-nav-menu" aria-label="Navigasi ERP" class="hidden lg:hidden border-t border-[#561F99] bg-[#0F051D] px-3 sm:px-6 py-3 shadow-inner">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-w-7xl mx-auto">
+          ${mobileNavLinksHtml}
+        </div>
       </div>
     `;
 
@@ -223,6 +215,8 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
     const userBtn = document.getElementById('user-menu-btn');
     const userDropdown = document.getElementById('user-dropdown');
     const dropdownLogoutBtn = document.getElementById('dropdown-logout-btn');
+    const navMenuBtn = document.getElementById('crm-nav-menu-btn');
+    const navMenu = document.getElementById('crm-nav-menu');
 
     const toggleDropdown = (e) => {
       e.stopPropagation();
@@ -233,6 +227,28 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
       userDropdown?.classList.add('hidden');
     };
 
+    const closeNavMenu = () => {
+      if (navMenuBtn?.getAttribute('aria-expanded') !== 'true') return;
+      navMenu?.classList.add('hidden');
+      navMenuBtn?.setAttribute('aria-expanded', 'false');
+      navMenuBtn?.setAttribute('title', 'Buka menu navigasi');
+      if (navMenuBtn) navMenuBtn.innerHTML = '<i data-lucide="menu" class="w-5 h-5"></i>';
+      initIcons();
+    };
+
+    navMenuBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = navMenuBtn.getAttribute('aria-expanded') === 'true';
+      navMenu?.classList.toggle('hidden', isOpen);
+      navMenuBtn.setAttribute('aria-expanded', String(!isOpen));
+      navMenuBtn.setAttribute('title', isOpen ? 'Buka menu navigasi' : 'Tutup menu navigasi');
+      navMenuBtn.innerHTML = `<i data-lucide="${isOpen ? 'menu' : 'x'}" class="w-5 h-5"></i>`;
+      initIcons();
+    });
+    navMenu?.addEventListener('click', (e) => {
+      if (e.target.closest('a')) closeNavMenu();
+    });
+
     userBtn?.addEventListener('click', toggleDropdown);
 
     // Close when clicking outside or pressing Escape
@@ -240,10 +256,14 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
       if (!userDropdown?.contains(e.target) && !userBtn?.contains(e.target)) {
         closeDropdown();
       }
+      if (!navMenu?.contains(e.target) && !navMenuBtn?.contains(e.target)) closeNavMenu();
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeDropdown();
+      if (e.key === 'Escape') {
+        closeDropdown();
+        closeNavMenu();
+      }
     });
 
     // Inject Custom Institutional Modals (Logout & Session Expired) if not present
