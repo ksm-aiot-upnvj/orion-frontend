@@ -5,3 +5,8 @@ dist
 .vscode
 .agents
 npm-debug.log
+
+# CFG-02 / SEC-06: keep local env/secret files out of the build context.
+# .env.example is intentionally not re-included because the build does not need it.
+.env
+.env.*
