@@ -466,7 +466,8 @@ document.addEventListener('DOMContentLoaded', () => {
       photo: uploadedPhotoPath || null,
       cv_url: uploadedCvPath || null,
       portfolio_url: portfolioInput ? portfolioInput.value.trim() || null : null,
-      consent_given: true
+      // CMP-01: the affirmative consent checkbox is the source of truth, never a hardcoded true.
+      consent_given: consentCheckbox ? consentCheckbox.checked : false
     };
 
     try {
