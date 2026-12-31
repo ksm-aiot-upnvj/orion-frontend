@@ -331,7 +331,7 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
         <td class="py-3 px-4">
           <div class="flex items-center space-x-3">
             <div class="w-8 h-8 rounded-full overflow-hidden bg-[#150626] border border-[#7C3AED]/40 flex-shrink-0">
-              <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(m.full_name || '')}" data-fallback="${escapeHtml(fallbackAvatar)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src=this.dataset.fallback" />
+              <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(m.full_name || '')}" data-fallback-src="${escapeHtml(fallbackAvatar)}" class="w-full h-full object-cover" />
             </div>
             <div class="min-w-0">
               <button type="button" data-member-action="profile" data-student-id="${studentId}" class="block max-w-full text-left text-xs font-bold text-white truncate hover:text-[#A78BFA] cursor-pointer">${escapeHtml(m.full_name || '-')}</button>
@@ -638,11 +638,14 @@ window.showMemberProfile = function (studentId) {
   const avatarEl = document.getElementById('profile-modal-avatar');
   if (avatarEl) {
     const fallbackUrl = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(m.student_id || m.full_name || 'orion')}&backgroundColor=240d42`;
-    avatarEl.src = resolveAvatarUrl(m.avatar, m.student_id || m.full_name || 'orion');
+    // Programmatic assignment is allowed under the enforcing CSP (only inline HTML handler
+    // attributes are blocked). Attach before setting `src` so an immediately-failing image
+    // cannot slip past the handler.
     avatarEl.onerror = () => {
       avatarEl.onerror = null;
       avatarEl.src = fallbackUrl;
     };
+    avatarEl.src = resolveAvatarUrl(m.avatar, m.student_id || m.full_name || 'orion');
   }
 
   // Status

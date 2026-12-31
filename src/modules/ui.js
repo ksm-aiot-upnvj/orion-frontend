@@ -3,6 +3,41 @@ import { createIcons, icons } from 'lucide';
 import * as allLucideIcons from 'lucide';
 
 // ==========================================
+// SEC-10: CSP-COMPLIANT GLOBAL EVENT HANDLERS
+// ==========================================
+// The enforcing Content-Security-Policy (nginx.conf) no longer grants `'unsafe-inline'`
+// for scripts, so inline handler attributes (`onerror="..."`, `onclick="..."`) injected
+// through innerHTML are rejected by the browser. These two delegated listeners replace them:
+//   - a capture-phase `error` listener on `window` (image `error` events do not bubble)
+//     covers the `<img>` fallbacks that used to be `onerror` attributes:
+//       data-fallback-src    -> swap to that URL once (the attribute is removed first so a
+//                               failing fallback can never loop)
+//       data-fallback-text   -> show the value as the parent element's text
+//       data-remove-on-error -> remove the element from the DOM
+//   - a click listener covers `data-dismiss-parent` buttons (e.g. the toast close button).
+// ui.js is imported by every page entry script, so these are registered once per page.
+if (typeof window !== 'undefined') {
+  window.addEventListener('error', (event) => {
+    const el = event.target;
+    if (!(el instanceof HTMLImageElement)) return;
+    if (el.dataset.fallbackSrc) {
+      const fallback = el.dataset.fallbackSrc;
+      delete el.dataset.fallbackSrc;
+      el.src = fallback;
+    } else if (el.dataset.fallbackText !== undefined) {
+      if (el.parentElement) el.parentElement.innerText = el.dataset.fallbackText;
+    } else if (el.hasAttribute('data-remove-on-error')) {
+      el.remove();
+    }
+  }, true);
+
+  document.addEventListener('click', (event) => {
+    const dismiss = event.target.closest('[data-dismiss-parent]');
+    if (dismiss && dismiss.parentElement) dismiss.parentElement.remove();
+  });
+}
+
+// ==========================================
 // HTML / CSV ESCAPING HELPERS (SEC-03, SEC-12)
 // ==========================================
 
@@ -78,7 +113,7 @@ export function showToast(message, type = 'info') {
       <i data-lucide="${iconName}" class="w-4 h-4 ${iconColor}"></i>
     </div>
     <div class="toast-message text-xs font-medium text-gray-800 flex-1 leading-relaxed"></div>
-    <button class="ml-3 text-gray-400 hover:text-gray-600 transition-colors p-1" onclick="this.parentElement.remove()">
+    <button class="ml-3 text-gray-400 hover:text-gray-600 transition-colors p-1" data-dismiss-parent aria-label="Tutup">
       <i data-lucide="x" class="w-3.5 h-3.5"></i>
     </button>
   `;

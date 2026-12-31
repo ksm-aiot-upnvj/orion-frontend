@@ -151,7 +151,7 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
             <div class="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border border-[#561F99] bg-[#1E0A38] flex items-center justify-center">
               <span class="text-xs font-bold text-[#C9A4F6] font-mono">${escapeHtml(initials)}</span>
               ${currentUser.avatar
-        ? `<img src="${escapeHtml(resolveAvatarUrl(currentUser.avatar, currentUser.student_id || 'admin'))}" alt="${escapeHtml(currentUser.full_name)}" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()" />`
+        ? `<img src="${escapeHtml(resolveAvatarUrl(currentUser.avatar, currentUser.student_id || 'admin'))}" alt="${escapeHtml(currentUser.full_name)}" class="absolute inset-0 w-full h-full object-cover" data-remove-on-error />`
         : ''
       }
             </div>
