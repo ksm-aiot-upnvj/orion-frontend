@@ -609,7 +609,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         cvStatusBadge.textContent = 'Tersedia (.PDF)';
       }
       if (cvActions) cvActions.classList.remove('hidden');
-      if (btnDownloadCv) btnDownloadCv.href = cvUrl;
+      if (btnDownloadCv) {
+        // SEC-01: the backend requires a Bearer token for CV downloads. An <a href> cannot
+        // attach an Authorization header, so the file is fetched with the access token and
+        // handed to the browser as a blob.
+        btnDownloadCv.removeAttribute('target');
+        btnDownloadCv.onclick = (e) => {
+          e.preventDefault();
+          downloadCvFile(cvUrl, selectedReg.full_name);
+        };
+      }
       if (btnPreviewCv) {
         btnPreviewCv.onclick = () => openCvPreviewModal(cvUrl, selectedReg.full_name);
       }
@@ -701,20 +710,59 @@ document.addEventListener('DOMContentLoaded', async () => {
   const cvPreviewTitle = document.getElementById('cv-preview-title');
   const cvPreviewExternal = document.getElementById('cv-preview-external');
   const closeCvPreviewBtn = document.getElementById('close-cv-preview-modal');
+  let cvPreviewBlobUrl = null;
+
+  /**
+   * SEC-01: candidate CVs are served by an authenticated backend endpoint, so they are
+   * fetched with the access token and exposed to the browser as a blob URL.
+   */
+  async function loadCvBlobUrl(url) {
+    const token = await getValidAccessToken();
+    if (!token) throw new Error('Sesi tidak tersedia. Silakan masuk kembali.');
+    const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) throw new Error(`Gagal memuat berkas CV (HTTP ${res.status}).`);
+    return URL.createObjectURL(await res.blob());
+  }
+
+  async function downloadCvFile(url, candidateName) {
+    let blobUrl;
+    try {
+      blobUrl = await loadCvBlobUrl(url);
+    } catch (err) {
+      showToast(err.message || 'Gagal mengunduh berkas CV.', 'error');
+      return;
+    }
+    const safeName = String(candidateName || 'Kandidat').replace(/[^\w.-]+/g, '_');
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = `CV-${safeName}.pdf`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  }
 
   function openCvPreviewModal(url, candidateName) {
     if (!cvPreviewModal || !cvPreviewFrame) return;
-    cvPreviewFrame.src = url;
     if (cvPreviewTitle) cvPreviewTitle.textContent = `Preview CV: ${candidateName || 'Calon Anggota'}`;
-    if (cvPreviewExternal) cvPreviewExternal.href = url;
     cvPreviewModal.classList.remove('hidden');
     cvPreviewModal.classList.add('flex');
     initIcons();
+    loadCvBlobUrl(url).then((blobUrl) => {
+      cvPreviewBlobUrl = blobUrl;
+      cvPreviewFrame.src = blobUrl;
+      if (cvPreviewExternal) cvPreviewExternal.href = blobUrl;
+    }).catch((err) => {
+      showToast(err.message || 'Gagal memuat pratinjau CV.', 'error');
+      closeCvPreviewModal();
+    });
   }
 
   function closeCvPreviewModal() {
     if (!cvPreviewModal || !cvPreviewFrame) return;
     cvPreviewFrame.src = '';
+    if (cvPreviewBlobUrl) {
+      URL.revokeObjectURL(cvPreviewBlobUrl);
+      cvPreviewBlobUrl = null;
+    }
     cvPreviewModal.classList.add('hidden');
     cvPreviewModal.classList.remove('flex');
   }
