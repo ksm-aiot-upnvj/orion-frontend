@@ -1,10 +1,11 @@
 import { initIcons, showToast } from './ui.js';
-import { API_ROUTES, PAGE_URLS, apiUrl } from './api.js';
+import { API_ROUTES, PAGE_URLS, APP_BASE_URL, apiUrl } from './api.js';
 
 const AUTH_USER_KEY = 'aiot_auth_user';
 const AUTH_TOKEN_KEY = 'aiot_auth_token';
 const AUTH_REFRESH_TOKEN_KEY = 'aiot_refresh_token';
-const APP_BASE_URL = import.meta.env.BASE_URL;
+// SSOT-07: legacy keys that must never survive a logout (written by older builds).
+const LEGACY_AUTH_KEYS = ['ksm_user'];
 
 let sessionTimerId = null;
 let sessionCheckIntervalId = null;
@@ -88,12 +89,23 @@ export function getRefreshToken() {
 }
 
 /**
+ * Persist the authenticated user object under the canonical auth key.
+ * (SSOT-07: the single writer for authenticated identity state.)
+ */
+export function setAuthUser(user) {
+  if (user) localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+  else localStorage.removeItem(AUTH_USER_KEY);
+}
+
+/**
  * Clear stored auth session from localStorage
  */
 export function clearAuthSession() {
   localStorage.removeItem(AUTH_USER_KEY);
   localStorage.removeItem(AUTH_TOKEN_KEY);
   localStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+  // SSOT-07: purge every legacy/duplicate identity key so no stale session survives.
+  LEGACY_AUTH_KEYS.forEach((key) => localStorage.removeItem(key));
   if (sessionTimerId) clearTimeout(sessionTimerId);
   if (sessionCheckIntervalId) clearInterval(sessionCheckIntervalId);
   if (visibilityRefreshHandler) {

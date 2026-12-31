@@ -33,7 +33,9 @@ Buat file `.env` dari template yang tersedia:
 ```bash
 cp .env.example .env
 ```
-*(Secara default mengarah ke backend API lokal: `http://localhost:8000/orion/api/v1`)*
+Lalu isi `VITE_API_BASE_URL` dengan alamat backend API. Untuk build production nilai ini **wajib** diisi
+(URL absolut atau path same-origin); nilai kosong akan **menggagalkan build** secara sengaja
+(lihat guard pada `vite.config.js`).
 
 ### 2. Pasang Dependensi
 Pastikan Node.js dan pnpm sudah terpasang di komputer Anda:
@@ -45,14 +47,24 @@ pnpm install
 ```bash
 pnpm run dev
 ```
-Aplikasi akan aktif dan dapat dibuka melalui browser pada alamat [http://localhost:3000](http://localhost:3000).
+Aplikasi akan aktif dan dapat dibuka melalui browser pada alamat
+[http://localhost:3000/orion/](http://localhost:3000/orion/) (perhatikan base path `/orion/`).
 
 ### 4. Build untuk Production
-Untuk membuat bundle siap rilis di server produksi:
 ```bash
-pnpm run build
+VITE_API_BASE_URL=https://api.example.com/orion/api/v1 pnpm run build
 ```
 Hasil kompilasi siap saji akan tersimpan pada folder `dist/`.
+
+### 5. Pemeriksaan Kualitas & Test
+```bash
+pnpm run lint       # node --check pada seluruh src/**/*.js
+pnpm run typecheck  # node --check pada src + file konfigurasi root
+pnpm run test       # unit test (node --test) untuk helper di src/modules/ui.js
+```
+Catatan: project ini tidak memakai TypeScript/ESLint, sehingga `lint` dan `typecheck` memvalidasi
+sintaks melalui `node --check` bawaan Node tanpa dependency tambahan.
+
 
 ## 📚 Spesifikasi Kebutuhan
 

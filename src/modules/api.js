@@ -52,17 +52,19 @@ export function apiUrl(path, query) {
   return qs ? `${url}?${qs}` : url;
 }
 
-const BASE = import.meta.env.BASE_URL;
+// SSOT-06: single source of truth for the app base path; other modules import this
+// instead of re-deriving it from import.meta.env.BASE_URL.
+export const APP_BASE_URL = import.meta.env.BASE_URL;
 
 /** Clean page URLs (no /pages/ segment, no .html, no trailing slash). */
 export const PAGE_URLS = {
-  home: BASE,
-  registration: `${BASE}registration`,
-  profile: `${BASE}profile`,
-  selection: `${BASE}selection`,
-  members: `${BASE}members`,
-  inventory: `${BASE}inventory`,
-  finance: `${BASE}finance`,
-  archive: `${BASE}archive`,
-  log: `${BASE}log`,
+  home: APP_BASE_URL,
+  registration: `${APP_BASE_URL}registration`,
+  profile: `${APP_BASE_URL}profile`,
+  selection: `${APP_BASE_URL}selection`,
+  members: `${APP_BASE_URL}members`,
+  inventory: `${APP_BASE_URL}inventory`,
+  finance: `${APP_BASE_URL}finance`,
+  archive: `${APP_BASE_URL}archive`,
+  log: `${APP_BASE_URL}log`,
 };

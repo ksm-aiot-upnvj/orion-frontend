@@ -2,7 +2,7 @@
 
 export const RESEARCH_FIELDS = [
   { value: 'IoT Embedded', label: 'IoT Embedded', desc: 'ESP32, Sensor, Aktuator, Protokol Komunikasi' },
-  { value: 'Artificial Intelligence', label: 'Artificial Intelligence (AI)', desc: 'Computer Vision, Machine Learning, NLP, RAG' },
+  { value: 'AI', label: 'Artificial Intelligence (AI)', desc: 'Computer Vision, Machine Learning, NLP, RAG' },
   { value: 'Software Engineer & Cloud', label: 'Software Engineer & Cloud', desc: 'FastAPI, Modern Web App, Cloud Infrastructure' }
 ];
 

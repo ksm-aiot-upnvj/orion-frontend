@@ -1,10 +1,11 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
+  // CFG-12: only html + js are present in this project (no ts/jsx/tsx).
   content: [
     "./*.html",
     "./pages/**/*.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
+    "./src/**/*.js",
   ],
   theme: {
     extend: {
