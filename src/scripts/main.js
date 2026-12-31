@@ -1,4 +1,4 @@
-import { animateCounters, initIcons, initThemeEngine, resolveAvatarUrl, showToast } from '../modules/ui.js';
+import { animateCounters, initIcons, initThemeEngine, resolveAvatarUrl, showToast, escapeHtml } from '../modules/ui.js';
 import { initPublicSessionLinks, login } from '../modules/auth.js';
 import { initialProjectsData } from '../modules/data.js';
 import { API_ROUTES, PAGE_URLS, apiUrl } from '../modules/api.js';
@@ -85,7 +85,7 @@ async function fetchAndRenderTree() {
       const staffStackHTML = staffs.map((staff, idx) => {
         const photoUrl = getAvatar(staff.full_name, staff.avatar);
 
-        const avatarHTML = photoUrl ? `<img src="${photoUrl}" alt="${staff.full_name}" class="w-full h-full object-cover rounded-full" onerror="this.parentElement.innerText='${idx + 1}'" />`
+        const avatarHTML = photoUrl ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(staff.full_name)}" class="w-full h-full object-cover rounded-full" data-fallback="${idx + 1}" onerror="this.parentElement.innerText=this.dataset.fallback" />`
           : `${idx + 1}`;
         
         return `
@@ -95,7 +95,7 @@ async function fetchAndRenderTree() {
               ${avatarHTML}
             </div>
             <div class="text-left">
-              <p class="text-xs font-bold text-white ${conf.staffHoverText} transition-colors">${staff.full_name}</p>
+              <p class="text-xs font-bold text-white ${conf.staffHoverText} transition-colors">${escapeHtml(staff.full_name)}</p>
               <p class="text-[10px] text-purple-200/70 font-mono">Staff ${conf.branchKey.toUpperCase()}</p>
             </div>
           </div>
@@ -115,14 +115,14 @@ async function fetchAndRenderTree() {
           <!-- Kadiv Card -->
           <div class="tree-node-card ${conf.borderAccentClass} w-full pt-6 pb-3.5 px-4 text-center relative group mb-4">
             <div class="tree-avatar-bubble mx-auto -mt-9 mb-1.5 border-2 ${conf.kadivBorderColor} ring-4 ring-[#090312] bg-[#1E0A38] shadow-md">
-              <img src="${getAvatar(kadiv.full_name, kadiv.avatar)}" alt="${kadiv.full_name}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${getAvatar(kadiv.full_name)}';" />
+              <img src="${escapeHtml(getAvatar(kadiv.full_name, kadiv.avatar))}" alt="${escapeHtml(kadiv.full_name)}" class="w-full h-full object-cover" data-fallback="${escapeHtml(getAvatar(kadiv.full_name))}" onerror="this.onerror=null;this.src=this.dataset.fallback" />
             </div>
             <div class="absolute top-2 left-2 text-[9px] font-mono ${conf.kadivBadgeText} ${conf.kadivBadgeBg} px-1.5 py-0.5 rounded border ${conf.kadivBadgeBorder} font-bold">
               Kadiv
             </div>
-            <h5 class="text-xs font-bold text-white ${conf.kadivHoverText} transition-colors">${kadiv.full_name}</h5>
+            <h5 class="text-xs font-bold text-white ${conf.kadivHoverText} transition-colors">${escapeHtml(kadiv.full_name)}</h5>
             <p class="text-[11px] font-semibold text-[#D8B4FE] mt-0.5">${conf.kadivRoleTitle}</p>
-            <p class="text-[9px] font-mono text-purple-300/70 mt-0.5">${kadiv.program_of_study || 'UPNVJ'}</p>
+            <p class="text-[9px] font-mono text-purple-300/70 mt-0.5">${escapeHtml(kadiv.program_of_study || 'UPNVJ')}</p>
           </div>
 
           <!-- Connector Line to Staff -->
@@ -143,10 +143,10 @@ async function fetchAndRenderTree() {
         <!-- Ketua Card -->
         <div class="tree-node-card border-accent-presidium w-64 pt-6 pb-4 px-5 text-center relative group">
           <div class="tree-avatar-bubble mx-auto -mt-10 mb-2 border-2 border-[#9B5CE8] ring-4 ring-[#090312] bg-[#1E0A38] shadow-md">
-            <img src="${getAvatar(ketua.full_name, ketua.avatar)}" alt="Ketua" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${getAvatar(ketua.full_name)}';" />
+            <img src="${escapeHtml(getAvatar(ketua.full_name, ketua.avatar))}" alt="Ketua" class="w-full h-full object-cover" data-fallback="${escapeHtml(getAvatar(ketua.full_name))}" onerror="this.onerror=null;this.src=this.dataset.fallback" />
           </div>
           <div class="absolute top-2.5 left-3 text-[10px] font-mono text-purple-300 bg-[#301057] px-2 py-0.5 rounded border border-[#561F99] font-bold">01</div>
-          <h4 class="text-sm font-bold text-white tracking-tight group-hover:text-[#C9A4F6] transition-colors">${ketua.full_name}</h4>
+          <h4 class="text-sm font-bold text-white tracking-tight group-hover:text-[#C9A4F6] transition-colors">${escapeHtml(ketua.full_name)}</h4>
           <p class="text-xs font-semibold text-[#E9D8FD] mt-0.5">Ketua KSM AIoT</p>
         </div>
 
@@ -156,10 +156,10 @@ async function fetchAndRenderTree() {
         <!-- Wakil Ketua Card -->
         <div class="tree-node-card border-accent-presidium w-64 pt-6 pb-4 px-5 text-center relative group">
           <div class="tree-avatar-bubble mx-auto -mt-10 mb-2 border-2 border-[#9B5CE8] ring-4 ring-[#090312] bg-[#1E0A38] shadow-md">
-            <img src="${getAvatar(wakil.full_name, wakil.avatar)}" alt="Wakil Ketua" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${getAvatar(wakil.full_name)}';" />
+            <img src="${escapeHtml(getAvatar(wakil.full_name, wakil.avatar))}" alt="Wakil Ketua" class="w-full h-full object-cover" data-fallback="${escapeHtml(getAvatar(wakil.full_name))}" onerror="this.onerror=null;this.src=this.dataset.fallback" />
           </div>
           <div class="absolute top-2.5 left-3 text-[10px] font-mono text-purple-300 bg-[#301057] px-2 py-0.5 rounded border border-[#561F99] font-bold">02</div>
-          <h4 class="text-sm font-bold text-white tracking-tight group-hover:text-[#C9A4F6] transition-colors">${wakil.full_name}</h4>
+          <h4 class="text-sm font-bold text-white tracking-tight group-hover:text-[#C9A4F6] transition-colors">${escapeHtml(wakil.full_name)}</h4>
           <p class="text-xs font-semibold text-[#E9D8FD] mt-0.5">Wakil Ketua KSM AIoT</p>
         </div>
 
@@ -176,10 +176,10 @@ async function fetchAndRenderTree() {
             <div class="w-0.5 h-5 bg-[#561F99]"></div>
             <div class="tree-node-card border-accent-bph w-60 pt-6 pb-3.5 px-4 text-center relative group">
               <div class="tree-avatar-bubble mx-auto -mt-9 mb-1.5 border-2 border-[#C084FC] ring-4 ring-[#090312] bg-[#1E0A38] shadow-md">
-                <img src="${getAvatar(sekretaris.full_name, sekretaris.avatar)}" alt="Sekretaris" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${getAvatar(sekretaris.full_name)}';" />
+                <img src="${escapeHtml(getAvatar(sekretaris.full_name, sekretaris.avatar))}" alt="Sekretaris" class="w-full h-full object-cover" data-fallback="${escapeHtml(getAvatar(sekretaris.full_name))}" onerror="this.onerror=null;this.src=this.dataset.fallback" />
               </div>
               <div class="absolute top-2 left-2 text-[9px] font-mono text-purple-300 bg-[#301057] px-1.5 py-0.5 rounded border border-[#561F99] font-bold">BPH</div>
-              <h5 class="text-xs font-bold text-white group-hover:text-[#C084FC] transition-colors">${sekretaris.full_name}</h5>
+              <h5 class="text-xs font-bold text-white group-hover:text-[#C084FC] transition-colors">${escapeHtml(sekretaris.full_name)}</h5>
               <p class="text-[11px] font-semibold text-[#D8B4FE] mt-0.5">Sekretaris</p>
             </div>
           </div>
@@ -192,10 +192,10 @@ async function fetchAndRenderTree() {
             <div class="w-0.5 h-5 bg-[#561F99]"></div>
             <div class="tree-node-card border-accent-bph w-60 pt-6 pb-3.5 px-4 text-center relative group">
               <div class="tree-avatar-bubble mx-auto -mt-9 mb-1.5 border-2 border-[#C084FC] ring-4 ring-[#090312] bg-[#1E0A38] shadow-md">
-                <img src="${getAvatar(bendahara.full_name, bendahara.avatar)}" alt="Bendahara" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${getAvatar(bendahara.full_name)}';" />
+                <img src="${escapeHtml(getAvatar(bendahara.full_name, bendahara.avatar))}" alt="Bendahara" class="w-full h-full object-cover" data-fallback="${escapeHtml(getAvatar(bendahara.full_name))}" onerror="this.onerror=null;this.src=this.dataset.fallback" />
               </div>
               <div class="absolute top-2 left-2 text-[9px] font-mono text-purple-300 bg-[#301057] px-1.5 py-0.5 rounded border border-[#561F99] font-bold">BPH</div>
-              <h5 class="text-xs font-bold text-white group-hover:text-[#C084FC] transition-colors">${bendahara.full_name}</h5>
+              <h5 class="text-xs font-bold text-white group-hover:text-[#C084FC] transition-colors">${escapeHtml(bendahara.full_name)}</h5>
               <p class="text-[11px] font-semibold text-[#D8B4FE] mt-0.5">Bendahara</p>
             </div>
           </div>
@@ -388,28 +388,28 @@ function initProjectShowcase() {
       <div class="card-glowing flex flex-col justify-between group h-full">
         <!-- Project Asset Image Preview -->
         <div class="w-full h-48 bg-[#090312] overflow-hidden relative border-b border-[#561F99]">
-          <img src="${proj.image}" alt="${proj.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90 group-hover:opacity-100" />
+          <img src="${escapeHtml(proj.image)}" alt="${escapeHtml(proj.title)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90 group-hover:opacity-100" />
           <div class="absolute top-3 right-3">
             <span class="px-2.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#0F051D]/90 backdrop-blur-sm text-[#C9A4F6] border border-[#561F99] shadow-sm">
-              ${proj.categoryLabel}
+              ${escapeHtml(proj.categoryLabel)}
             </span>
           </div>
         </div>
 
         <div class="p-6 flex-1 flex flex-col justify-between space-y-4">
           <div>
-            <h3 class="text-base font-bold text-white group-hover:text-[#C9A4F6] transition-colors">${proj.title}</h3>
-            <p class="text-xs text-gray-400 mt-2 leading-relaxed">${proj.description}</p>
+            <h3 class="text-base font-bold text-white group-hover:text-[#C9A4F6] transition-colors">${escapeHtml(proj.title)}</h3>
+            <p class="text-xs text-gray-400 mt-2 leading-relaxed">${escapeHtml(proj.description)}</p>
           </div>
 
           <div class="pt-4 border-t border-[#561F99] space-y-3">
             <div class="flex flex-wrap gap-1.5">
               ${proj.techStack.map(tech => `
-                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-[#090312] text-[#E9D8FD] border border-[#561F99]">${tech}</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-[#090312] text-[#E9D8FD] border border-[#561F99]">${escapeHtml(tech)}</span>
               `).join('')}
             </div>
 
-            <a href="${proj.repoUrl}" target="_blank" rel="noopener noreferrer"
+            <a href="${escapeHtml(proj.repoUrl)}" target="_blank" rel="noopener noreferrer"
               class="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#C9A4F6] hover:text-white transition-colors">
               <i data-lucide="github" class="w-3.5 h-3.5"></i>
               <span>Lihat Repositori GitHub</span>

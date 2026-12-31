@@ -1,7 +1,7 @@
 import '../style.css';
 import { initCRMLayout } from '../modules/crm-layout.js';
 import { showToast, initIcons, resolveAvatarUrl } from '../modules/ui.js';
-import { getAuthToken, getAuthUser } from '../modules/auth.js';
+import { getAuthToken, getAuthUser, setAuthUser } from '../modules/auth.js';
 import { API_ROUTES, apiUrl } from '../modules/api.js';
 
 
@@ -31,7 +31,8 @@ async function fetchUserProfile() {
       });
       if (res.ok) {
         userProfile = await res.json();
-        localStorage.setItem('ksm_user', JSON.stringify(userProfile));
+        // SSOT-07: write identity through the auth module's single writer.
+        setAuthUser(userProfile);
       } else {
         userProfile = localUser;
       }
@@ -200,8 +201,8 @@ function setupProfileEditForm() {
         const updated = await res.json();
         userProfile = updated;
         selectedAvatarPath = ''; // staged upload is now permanent; server returns the final path
-        localStorage.setItem('ksm_user', JSON.stringify(updated));
-        localStorage.setItem('aiot_auth_user', JSON.stringify(updated));
+        // SSOT-07: single writer for authenticated identity state.
+        setAuthUser(updated);
         populateProfileUI(updated);
         showToast('Profil akun berhasil diperbarui!', 'success');
       } else {

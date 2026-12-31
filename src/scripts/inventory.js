@@ -1,6 +1,6 @@
 import '../style.css';
 import { initCRMLayout } from '../modules/crm-layout.js';
-import { showToast, initIcons } from '../modules/ui.js';
+import { showToast, initIcons, escapeHtml, prototypeBanner } from '../modules/ui.js';
 import { initialInventoryData } from '../modules/data.js';
 
 let inventoryList = [...initialInventoryData];
@@ -35,26 +35,35 @@ function renderInventory(search = '', category = 'all') {
 
   tbody.innerHTML = filtered.map(item => `
     <tr class="hover:bg-[#2d1052] transition-colors">
-      <td class="font-medium text-white">${item.name}</td>
-      <td class="text-[#D8B4FE] font-mono text-xs">${item.category}</td>
-      <td class="font-mono font-bold text-white">${item.total}</td>
-      <td class="font-mono font-bold text-emerald-300">${item.available}</td>
-      <td class="font-mono font-bold text-amber-300">${item.borrowed}</td>
+      <td class="font-medium text-white">${escapeHtml(item.name)}</td>
+      <td class="text-[#D8B4FE] font-mono text-xs">${escapeHtml(item.category)}</td>
+      <td class="font-mono font-bold text-white">${escapeHtml(item.total)}</td>
+      <td class="font-mono font-bold text-emerald-300">${escapeHtml(item.available)}</td>
+      <td class="font-mono font-bold text-amber-300">${escapeHtml(item.borrowed)}</td>
       <td>
-        <span class="badge-status badge-approved text-[10px]">${item.condition}</span>
+        <span class="badge-status badge-approved text-[10px]">${escapeHtml(item.condition)}</span>
       </td>
       <td class="text-center">
         <div class="inline-flex items-center space-x-1.5">
-          <button onclick="window.handleBorrow(${item.id})" class="px-2.5 py-1 rounded-md bg-[#301057] hover:bg-[#561F99] text-[#C9A4F6] hover:text-white text-xs font-semibold transition-colors border border-[#561F99]">
+          <button data-inventory-action="borrow" data-item-id="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-md bg-[#301057] hover:bg-[#561F99] text-[#C9A4F6] hover:text-white text-xs font-semibold transition-colors border border-[#561F99]">
             Pinjam
           </button>
-          <button onclick="window.handleReturn(${item.id})" class="px-2.5 py-1 rounded-md bg-[#240d42] hover:bg-[#301057] text-[#D8B4FE] hover:text-white text-xs font-semibold transition-colors border border-[#561F99]">
+          <button data-inventory-action="return" data-item-id="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-md bg-[#240d42] hover:bg-[#301057] text-[#D8B4FE] hover:text-white text-xs font-semibold transition-colors border border-[#561F99]">
             Kembalikan
           </button>
         </div>
       </td>
     </tr>
   `).join('');
+
+  // SEC-03: delegated listeners replace inline onclick handlers that embedded item.id.
+  tbody.querySelectorAll('[data-inventory-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = Number(btn.getAttribute('data-item-id'));
+      if (btn.getAttribute('data-inventory-action') === 'borrow') window.handleBorrow(id);
+      else window.handleReturn(id);
+    });
+  });
 
   initIcons();
 }
@@ -91,6 +100,11 @@ window.handleReturn = function(id) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (!(await initCRMLayout('inventory', 'Inventaris Hardware & Lab'))) return;
+
+  // SSOT-13 / OPS-07: this page renders in-memory mock data — surface the shared notice.
+  const bannerSlot = document.getElementById('prototype-banner');
+  if (bannerSlot) bannerSlot.innerHTML = prototypeBanner();
+
   renderInventory();
 
   const searchInput = document.getElementById('search-inventory-input');

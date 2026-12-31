@@ -1,7 +1,7 @@
-import { initIcons, safeLinkUrl, showToast } from '../modules/ui.js';
+import { initIcons, safeLinkUrl, showToast, escapeHtml } from '../modules/ui.js';
 import { initCRMLayout } from '../modules/crm-layout.js';
 import { getAuthToken, getValidAccessToken } from '../modules/auth.js';
-import { API_ROUTES, apiUrl } from '../modules/api.js';
+import { API_ROUTES, API_BASE_URL, apiUrl } from '../modules/api.js';
 
 
 let registrationsList = [];
@@ -33,27 +33,41 @@ document.addEventListener('DOMContentLoaded', async () => {
   const todayStr = getTodayDateString();
 
   // Default Intake Config (Fallback to current date if no backend/previous config)
+  // SSOT-12: status is intentionally null until the server decides it — the
+  // open/closed state is NEVER derived from the local cache below.
   let currentIntakeConfig = {
-    status: 'OPEN',
+    status: null,
     batchName: 'Penerimaan Anggota Baru Periode 2026',
     deadline: todayStr,
     quota: 100
   };
 
+  // SSOT-12: the `ksm_intake_config` entry is a DISPLAY-ONLY cache used only to
+  // prefill the form/pill text before the server responds. It must not decide
+  // whether registration is open; that is refreshed from GET /registrations/intake-status.
   try {
     const rawConfig = localStorage.getItem('ksm_intake_config');
     if (rawConfig) {
       const parsed = JSON.parse(rawConfig);
-      currentIntakeConfig = {
-        ...currentIntakeConfig,
-        ...parsed,
-        deadline: (parsed.deadline ? String(parsed.deadline).slice(0, 10) : todayStr)
-      };
+      currentIntakeConfig.batchName = parsed.batchName || currentIntakeConfig.batchName;
+      currentIntakeConfig.deadline = parsed.deadline ? String(parsed.deadline).slice(0, 10) : todayStr;
+      currentIntakeConfig.quota = parsed.quota !== undefined ? parsed.quota : currentIntakeConfig.quota;
     }
   } catch { }
 
+  function cacheIntakeConfigForDisplay() {
+    // SSOT-12: persist display-only fields (never `status`).
+    try {
+      localStorage.setItem('ksm_intake_config', JSON.stringify({
+        batchName: currentIntakeConfig.batchName,
+        deadline: currentIntakeConfig.deadline,
+        quota: currentIntakeConfig.quota,
+      }));
+    } catch { }
+  }
+
   function syncIntakeFormInputs() {
-    if (intakeStatusSelect) intakeStatusSelect.value = currentIntakeConfig.status;
+    if (intakeStatusSelect && currentIntakeConfig.status) intakeStatusSelect.value = currentIntakeConfig.status;
     if (intakeBatchInput) intakeBatchInput.value = currentIntakeConfig.batchName;
     if (intakeDeadlineInput) intakeDeadlineInput.value = currentIntakeConfig.deadline || todayStr;
     if (intakeQuotaInput) intakeQuotaInput.value = currentIntakeConfig.quota;
@@ -61,13 +75,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function updateIntakePill() {
     if (!intakePill) return;
-    const deadlineDisplay = currentIntakeConfig.deadline || todayStr;
+    const deadlineDisplay = escapeHtml(currentIntakeConfig.deadline || todayStr);
     if (currentIntakeConfig.status === 'OPEN') {
       intakePill.className = 'badge-status badge-approved text-[10px]';
       intakePill.innerHTML = `<i data-lucide="unlock" class="w-3 h-3"></i><span>Intake: OPEN (${deadlineDisplay})</span>`;
-    } else {
+    } else if (currentIntakeConfig.status === 'CLOSED') {
       intakePill.className = 'badge-status badge-danger text-[10px]';
       intakePill.innerHTML = `<i data-lucide="lock" class="w-3 h-3"></i><span>Intake: CLOSED</span>`;
+    } else {
+      intakePill.className = 'badge-status badge-neutral text-[10px]';
+      intakePill.innerHTML = `<i data-lucide="refresh-cw" class="w-3 h-3"></i><span>Memuat status intake...</span>`;
     }
     initIcons();
   }
@@ -84,12 +101,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const data = await res.json();
         const serverDeadline = data.deadline ? String(data.deadline).slice(0, 10) : null;
         currentIntakeConfig = {
-          status: data.status || currentIntakeConfig.status || 'OPEN',
+          status: data.status || 'OPEN',
           batchName: data.batch_name || currentIntakeConfig.batchName || 'Penerimaan Anggota Baru Periode 2026',
           deadline: serverDeadline || currentIntakeConfig.deadline || todayStr,
           quota: data.quota !== undefined ? data.quota : (currentIntakeConfig.quota || 100)
         };
-        localStorage.setItem('ksm_intake_config', JSON.stringify(currentIntakeConfig));
+        cacheIntakeConfigForDisplay();
         updateIntakePill();
         syncIntakeFormInputs();
       }
@@ -144,7 +161,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             deadline: savedDeadline,
             quota: saved.quota
           };
-          localStorage.setItem('ksm_intake_config', JSON.stringify(currentIntakeConfig));
+          cacheIntakeConfigForDisplay();
           updateIntakePill();
           syncIntakeFormInputs();
           intakeModal?.classList.add('hidden');
@@ -225,15 +242,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (options.type === 'bulk') {
       const count = ids.length;
+      // SEC-03: escape every interpolated value before it reaches innerHTML.
       deleteMessage.innerHTML = `
-        <p>Anda akan menghapus <span class="font-bold text-rose-300 font-mono">${count} berkas pendaftaran terpilih</span> secara permanen.</p>
+        <p>Anda akan menghapus <span class="font-bold text-rose-300 font-mono">${escapeHtml(count)} berkas pendaftaran terpilih</span> secara permanen.</p>
         <p class="text-[11px] text-gray-400">Seluruh data pendaftaran dan file foto kandidat terkait akan dihapus dari server. Tindakan ini tidak dapat dibatalkan.</p>
       `;
     } else {
       const name = options.name || 'Calon Anggota';
-      const nim = options.nim ? ` (NIM: <span class="font-mono text-purple-300">${options.nim}</span>)` : '';
+      const nim = options.nim ? ` (NIM: <span class="font-mono text-purple-300">${escapeHtml(options.nim)}</span>)` : '';
       deleteMessage.innerHTML = `
-        <p>Apakah Anda yakin ingin menghapus berkas pendaftaran untuk <span class="font-semibold text-white">${name}</span>${nim}?</p>
+        <p>Apakah Anda yakin ingin menghapus berkas pendaftaran untuk <span class="font-semibold text-white">${escapeHtml(name)}</span>${nim}?</p>
         <p class="text-[11px] text-gray-400">Data pendaftaran dan berkas foto fisik akan dihapus permanen dari server. Tindakan ini tidak dapat dibatalkan.</p>
       `;
     }
@@ -461,41 +479,41 @@ document.addEventListener('DOMContentLoaded', async () => {
       const rawPhone = (r.contact_info || '').trim();
       const cleanPhone = rawPhone.replace(/\D/g, '').replace(/^0/, '62');
       const waLinkHtml = rawPhone ? `
-        <a href="https://wa.me/${cleanPhone}" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:text-emerald-300 inline-flex items-center space-x-1 hover:underline">
+        <a href="https://wa.me/${escapeHtml(cleanPhone)}" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:text-emerald-300 inline-flex items-center space-x-1 hover:underline">
           <i data-lucide="message-circle" class="w-3 h-3"></i>
-          <span>${rawPhone}</span>
+          <span>${escapeHtml(rawPhone)}</span>
         </a>
       ` : `<span class="text-gray-500 italic">-</span>`;
 
       return `
         <tr class="hover:bg-[#2d1052] transition-colors">
           <td class="text-center">
-            <input type="checkbox" data-reg-id="${r.id}" class="reg-row-checkbox w-4 h-4 rounded bg-[#1f093a] border border-[#561F99] text-[#9B5CE8] focus:ring-[#9B5CE8] focus:ring-offset-0 cursor-pointer accent-[#9B5CE8]" ${selectedRegIds.has(String(r.id)) ? 'checked' : ''} />
+            <input type="checkbox" data-reg-id="${escapeHtml(r.id)}" class="reg-row-checkbox w-4 h-4 rounded bg-[#1f093a] border border-[#561F99] text-[#9B5CE8] focus:ring-[#9B5CE8] focus:ring-offset-0 cursor-pointer accent-[#9B5CE8]" ${selectedRegIds.has(String(r.id)) ? 'checked' : ''} />
           </td>
           <td class="font-medium text-white">
             <div class="flex items-center space-x-2.5">
               <div class="w-7 h-7 rounded-md overflow-hidden bg-[#150626] border border-[#561F99] flex-shrink-0">
-                <img src="${photoSrc}" alt="${r.full_name}" class="w-full h-full object-cover" />
+                <img src="${escapeHtml(photoSrc)}" alt="${escapeHtml(r.full_name || '')}" class="w-full h-full object-cover" />
               </div>
-              <span class="truncate max-w-[170px]">${r.full_name}</span>
+              <span class="truncate max-w-[170px]">${escapeHtml(r.full_name)}</span>
             </div>
           </td>
-          <td class="font-mono text-xs font-semibold text-[#C9A4F6]">${r.student_id}</td>
-          <td class="text-[#E9D8FD] text-xs">${r.program_of_study}</td>
+          <td class="font-mono text-xs font-semibold text-[#C9A4F6]">${escapeHtml(r.student_id)}</td>
+          <td class="text-[#E9D8FD] text-xs">${escapeHtml(r.program_of_study)}</td>
           <td>
-            <span class="px-2.5 py-0.5 rounded bg-[#561F99] border border-[#9B5CE8]/50 text-[10px] font-mono text-[#C9A4F6] font-semibold">${r.interest_track}</span>
+            <span class="px-2.5 py-0.5 rounded bg-[#561F99] border border-[#9B5CE8]/50 text-[10px] font-mono text-[#C9A4F6] font-semibold">${escapeHtml(r.interest_track)}</span>
           </td>
           <td class="font-mono text-xs">${waLinkHtml}</td>
-          <td class="font-mono text-[#D8B4FE] text-[11px]">${r.email}</td>
-          <td class="font-mono text-[#D8B4FE] text-xs">${r.submit_date || '-'}</td>
+          <td class="font-mono text-[#D8B4FE] text-[11px]">${escapeHtml(r.email)}</td>
+          <td class="font-mono text-[#D8B4FE] text-xs">${escapeHtml(r.submit_date || '-')}</td>
           <td>${statusBadge}</td>
           <td class="text-center">
             <div class="inline-flex items-center space-x-1.5">
-              <button type="button" data-reg-id="${r.id}" class="btn-open-review px-2.5 py-1 rounded-md bg-[#301057] hover:bg-[#561F99] text-[#C9A4F6] hover:text-white border border-[#561F99] text-xs font-semibold transition-colors inline-flex items-center space-x-1">
+              <button type="button" data-reg-id="${escapeHtml(r.id)}" class="btn-open-review px-2.5 py-1 rounded-md bg-[#301057] hover:bg-[#561F99] text-[#C9A4F6] hover:text-white border border-[#561F99] text-xs font-semibold transition-colors inline-flex items-center space-x-1">
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                 <span>Review</span>
               </button>
-              <button type="button" data-reg-id="${r.id}" data-reg-name="${r.full_name}" class="btn-single-delete p-1 rounded-md hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 border border-transparent hover:border-rose-500/30 transition-colors inline-flex items-center" title="Hapus Berkas">
+              <button type="button" data-reg-id="${escapeHtml(r.id)}" data-reg-name="${escapeHtml(r.full_name || '')}" class="btn-single-delete p-1 rounded-md hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 border border-transparent hover:border-rose-500/30 transition-colors inline-flex items-center" title="Hapus Berkas">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
@@ -578,9 +596,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const rawCv = (selectedReg.cv_url || '').trim();
     if (rawCv && rawCv !== '-' && rawCv !== 'null' && rawCv !== 'undefined') {
+      // SSOT-06: derive the backend API path prefix from api.js instead of hardcoding it.
+      const apiBasePath = new URL(API_BASE_URL, window.location.origin).pathname.replace(/\/$/, '');
       const cvUrl = rawCv.startsWith('http://') || rawCv.startsWith('https://')
         ? rawCv
-        : rawCv.startsWith('/orion/api/v1/')
+        : rawCv.startsWith(`${apiBasePath}/`)
           ? `${window.location.origin}${rawCv}`
           : apiUrl(API_ROUTES.upload(rawCv));
 
@@ -615,7 +635,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (rawPortfolio.includes('github.com')) iconName = 'github';
         else if (rawPortfolio.includes('linkedin.com')) iconName = 'linkedin';
 
-        modalPortfolioLink.innerHTML = `<i data-lucide="${iconName}" class="w-3.5 h-3.5 flex-shrink-0 text-[#C9A4F6]"></i><span class="truncate">${rawPortfolio}</span>`;
+        modalPortfolioLink.innerHTML = `<i data-lucide="${iconName}" class="w-3.5 h-3.5 flex-shrink-0 text-[#C9A4F6]"></i><span class="truncate">${escapeHtml(rawPortfolio)}</span>`;
       } else {
         modalPortfolioLink.removeAttribute('href');
         modalPortfolioLink.className = 'text-gray-400 font-mono text-xs flex items-center space-x-1.5 cursor-default';

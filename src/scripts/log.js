@@ -1,7 +1,7 @@
 import '../style.css';
 import { initCRMLayout } from '../modules/crm-layout.js';
 import { getAuthToken, getValidAccessToken } from '../modules/auth.js';
-import { initIcons, showToast } from '../modules/ui.js';
+import { initIcons, showToast, escapeHtml } from '../modules/ui.js';
 import { API_ROUTES, apiUrl } from '../modules/api.js';
 
 
@@ -17,15 +17,6 @@ let searchQuery = '';
 let actionFilter = 'all';
 let statusFilter = 'all';
 let latestLoadId = 0;
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#039;');
-}
 
 function formatTimestamp(timestamp) {
   if (!timestamp) return '-';

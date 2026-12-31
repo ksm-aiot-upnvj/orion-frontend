@@ -1,6 +1,6 @@
 import '../style.css';
 import { initCRMLayout } from '../modules/crm-layout.js';
-import { showToast, initIcons, resolveAvatarUrl, safeLinkUrl } from '../modules/ui.js';
+import { showToast, initIcons, resolveAvatarUrl, safeLinkUrl, escapeHtml, csvCell } from '../modules/ui.js';
 import { getAuthToken, getValidAccessToken } from '../modules/auth.js';
 import { API_ROUTES, apiUrl } from '../modules/api.js';
 
@@ -288,8 +288,8 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
       const labels = memberRoleLabels(m);
       const divRoleHtml = `
         <div class="flex flex-col items-start gap-1">
-          <span class="text-xs font-semibold text-white">${labels.role}</span>
-          <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-[#7C3AED]/30 text-[#D8B4FE] border border-[#7C3AED]/40">${labels.division}</span>
+          <span class="text-xs font-semibold text-white">${escapeHtml(labels.role)}</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-[#7C3AED]/30 text-[#D8B4FE] border border-[#7C3AED]/40">${escapeHtml(labels.division)}</span>
         </div>
       `;
 
@@ -303,7 +303,7 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
                 if (t === 'AI') badgeColor = 'bg-purple-500/20 text-purple-300 border-purple-500/30';
                 if (t === 'Software Engineer & Cloud')
                   badgeColor = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
-                return `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium border ${badgeColor}">${t}</span>`;
+                return `<span class="px-1.5 py-0.5 rounded text-[10px] font-medium border ${badgeColor}">${escapeHtml(t)}</span>`;
               })
               .join(' ')
           : `<span class="text-[11px] text-gray-500">-</span>`;
@@ -313,6 +313,7 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
       if (m.status === 'Tidak Aktif') statusClass = 'badge-rejected';
       if (m.status === 'Alumni') statusClass = 'badge-neutral';
 
+      const studentId = escapeHtml(m.student_id);
       const fallbackAvatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(m.student_id || m.full_name || 'orion')}&backgroundColor=240d42`;
       const avatarSrc = resolveAvatarUrl(m.avatar, m.student_id || m.full_name || 'orion');
 
@@ -321,8 +322,8 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
         <!-- Member ID & NIM -->
         <td class="py-3 px-4">
           <div class="flex flex-col">
-            <span class="font-mono font-bold text-xs text-[#A78BFA]">${m.member_id || '-'}</span>
-            <span class="font-mono text-[11px] text-[#D8B4FE]">${m.student_id || '-'}</span>
+            <span class="font-mono font-bold text-xs text-[#A78BFA]">${escapeHtml(m.member_id || '-')}</span>
+            <span class="font-mono text-[11px] text-[#D8B4FE]">${escapeHtml(m.student_id || '-')}</span>
           </div>
         </td>
 
@@ -330,18 +331,18 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
         <td class="py-3 px-4">
           <div class="flex items-center space-x-3">
             <div class="w-8 h-8 rounded-full overflow-hidden bg-[#150626] border border-[#7C3AED]/40 flex-shrink-0">
-              <img src="${avatarSrc}" alt="${m.full_name}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='${fallbackAvatar}';" />
+              <img src="${escapeHtml(avatarSrc)}" alt="${escapeHtml(m.full_name || '')}" data-fallback="${escapeHtml(fallbackAvatar)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src=this.dataset.fallback" />
             </div>
             <div class="min-w-0">
-              <p class="text-xs font-bold text-white truncate hover:text-[#A78BFA] cursor-pointer" onclick="window.showMemberProfile('${m.student_id}')">${m.full_name || '-'}</p>
-              <p class="text-[11px] text-[#D8B4FE] truncate font-mono">${m.email || '-'}</p>
+              <button type="button" data-member-action="profile" data-student-id="${studentId}" class="block max-w-full text-left text-xs font-bold text-white truncate hover:text-[#A78BFA] cursor-pointer">${escapeHtml(m.full_name || '-')}</button>
+              <p class="text-[11px] text-[#D8B4FE] truncate font-mono">${escapeHtml(m.email || '-')}</p>
             </div>
           </div>
         </td>
 
         <!-- Program Studi -->
         <td class="py-3 px-4 text-xs font-medium text-white/90">
-          ${m.program_of_study || '-'}
+          ${escapeHtml(m.program_of_study || '-')}
         </td>
 
         <!-- Divisi & Jabatan -->
@@ -360,13 +361,13 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
         <td class="py-3 px-4">
           <div class="flex flex-col space-y-1">
             <span class="badge-status ${statusClass} text-[10px]">
-              ${m.status || 'Aktif'}
+              ${escapeHtml(m.status || 'Aktif')}
             </span>
             ${
               labels.erp
                 ? `<span title="Akses ERP aktif" class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#7C3AED]/30 text-[#D8B4FE] border border-[#7C3AED]/50 w-max">
                      <i data-lucide="shield-check" class="w-3 h-3 mr-1 text-emerald-400"></i>
-                     ${labels.erp}
+                     ${escapeHtml(labels.erp)}
                    </span>`
                 : ''
             }
@@ -376,19 +377,19 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
         <!-- Aksi -->
         <td class="py-3 px-4 text-center">
           <div class="flex items-center justify-center space-x-1.5">
-            <button onclick="window.showMemberProfile('${m.student_id}')" title="Cek Profil Lengkap"
+            <button type="button" data-member-action="profile" data-student-id="${studentId}" title="Cek Profil Lengkap"
               class="p-1.5 rounded-lg bg-[#150626] hover:bg-[#7C3AED]/30 text-[#A78BFA] hover:text-white border border-[#561F99]/60 transition-colors">
               <i data-lucide="eye" class="w-3.5 h-3.5"></i>
             </button>
-            <button onclick="window.openManageERP('${m.student_id}')" title="${m.has_erp_access ? 'Kelola / Reset Akses ERP' : 'Beri Akses Login ERP'}"
+            <button type="button" data-member-action="erp" data-student-id="${studentId}" title="${m.has_erp_access ? 'Kelola / Reset Akses ERP' : 'Beri Akses Login ERP'}"
               class="p-1.5 rounded-lg bg-[#150626] hover:bg-[#7C3AED]/30 ${m.has_erp_access ? 'text-emerald-400 border-emerald-500/50' : 'text-[#A78BFA] border-[#561F99]/60'} hover:text-white border transition-colors">
               <i data-lucide="${m.has_erp_access ? 'shield-check' : 'key'}" class="w-3.5 h-3.5"></i>
             </button>
-            <button onclick="window.openEditMember('${m.student_id}')" title="Edit Data"
+            <button type="button" data-member-action="edit" data-student-id="${studentId}" title="Edit Data"
               class="p-1.5 rounded-lg bg-[#150626] hover:bg-amber-500/20 text-amber-400 hover:text-amber-300 border border-[#561F99]/60 transition-colors">
               <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
             </button>
-            <button onclick="window.openDeleteMember('${m.student_id}')" title="Hapus Anggota"
+            <button type="button" data-member-action="delete" data-student-id="${studentId}" title="Hapus Anggota"
               class="p-1.5 rounded-lg bg-[#150626] hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-[#561F99]/60 transition-colors">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             </button>
@@ -398,6 +399,18 @@ function renderActiveMembers(filterText = '', division = 'all', track = 'all') {
     `;
     })
     .join('');
+
+  // SEC-03: delegated listeners replace inline onclick strings that embedded student_id
+  tbody.querySelectorAll('[data-member-action]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const studentId = el.getAttribute('data-student-id');
+      const action = el.getAttribute('data-member-action');
+      if (action === 'profile') window.showMemberProfile(studentId);
+      else if (action === 'erp') window.openManageERP(studentId);
+      else if (action === 'edit') window.openEditMember(studentId);
+      else if (action === 'delete') window.openDeleteMember(studentId);
+    });
+  });
 
   initIcons();
 }
@@ -446,7 +459,7 @@ function renderAlumni(filterText = '') {
 
         <div class="p-3 rounded-lg bg-[#150626] border border-[#561F99] my-3">
           <span class="text-[10px] text-[#C9A4F6] font-semibold uppercase tracking-wider block mb-1">Riset di KSM AIoT:</span>
-          <p class="text-xs text-[#E9D8FD] italic leading-relaxed line-clamp-2">"${a.project}"</p>
+          <p data-alumni-project class="text-xs text-[#E9D8FD] italic leading-relaxed line-clamp-2"></p>
         </div>
       </div>
 
@@ -479,6 +492,7 @@ function renderAlumni(filterText = '') {
     card.querySelector('[data-alumni-name]').textContent = alumni.name;
     card.querySelector('[data-alumni-role]').textContent = profile?.current_role || 'Alumni KSM AIoT';
     card.querySelector('[data-alumni-company]').textContent = profile?.current_company || 'Belum diisi';
+    card.querySelector('[data-alumni-project]').textContent = `"${alumni.project || 'Belum ada catatan riset.'}"`;
     card.querySelector('[data-alumni-cohort]').textContent = profile?.graduation_year
       ? `Lulus ${profile.graduation_year}` : `Alumni ${alumni.angkatan}`;
     const erp = card.querySelector('[data-alumni-erp]');
@@ -668,7 +682,7 @@ window.showMemberProfile = function (studentId) {
           if (t === 'AI') badgeColor = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
           if (t === 'Software Engineer & Cloud')
             badgeColor = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-          return `<span class="px-2 py-1 rounded-lg text-xs font-semibold border ${badgeColor}">${t}</span>`;
+          return `<span class="px-2 py-1 rounded-lg text-xs font-semibold border ${badgeColor}">${escapeHtml(t)}</span>`;
         })
         .join('');
     } else {
@@ -691,7 +705,7 @@ window.showMemberProfile = function (studentId) {
     if (m.portfolio_url) {
       portfolioBox.innerHTML = `
         <a href="${safeLinkUrl(m.portfolio_url)}" target="_blank" rel="noopener noreferrer" class="text-[#A78BFA] hover:text-white underline truncate font-mono text-xs flex items-center gap-1">
-          <span>${m.portfolio_url}</span>
+          <span>${escapeHtml(m.portfolio_url)}</span>
           <i data-lucide="external-link" class="w-3 h-3 flex-shrink-0"></i>
         </a>
       `;
@@ -963,7 +977,7 @@ window.openManageERP = function (studentId) {
   const roleSelect = document.getElementById('erp-modal-role');
 
   if (m.has_erp_access) {
-    badgeContainer.innerHTML = `<span class="badge-status bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[11px]"><i data-lucide="shield-check" class="w-3 h-3 mr-1 inline"></i>Akses ERP Aktif (${m.user_role || 'PENGURUS'})</span>`;
+    badgeContainer.innerHTML = `<span class="badge-status bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[11px]"><i data-lucide="shield-check" class="w-3 h-3 mr-1 inline"></i>Akses ERP Aktif (${escapeHtml(m.user_role || 'PENGURUS')})</span>`;
     revokeBtn?.classList.remove('hidden');
     pwdLabel.textContent = 'Reset Password Akun';
     saveLabel.textContent = 'Perbarui Password';
@@ -1403,7 +1417,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       'Member ID,NIM,Nama Lengkap,Program Studi,Semester,Email,No WhatsApp,Domisili,Divisi,Role,Angkatan,Bidang Riset,Status\n';
     activeMembersList.forEach((m) => {
       const tracksStr = (m.interest_track || []).join('; ');
-      csv += `"${m.member_id || ''}","${m.student_id || ''}","${m.full_name || ''}","${m.program_of_study || ''}","${m.semester || ''}","${m.email || ''}","${m.contact_info || ''}","${m.domicile_city || ''}","${m.division || ''}","${m.role || ''}","${m.intake_period || ''}","${tracksStr}","${m.status || ''}"\n`;
+      // SEC-12: neutralise spreadsheet formula injection on every field.
+      csv += [m.member_id, m.student_id, m.full_name, m.program_of_study, m.semester, m.email, m.contact_info, m.domicile_city, m.division, m.role, m.intake_period, tracksStr, m.status].map(csvCell).join(',') + '\n';
     });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = window.URL.createObjectURL(blob);

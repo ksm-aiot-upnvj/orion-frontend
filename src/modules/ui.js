@@ -3,6 +3,37 @@ import { createIcons, icons } from 'lucide';
 import * as allLucideIcons from 'lucide';
 
 // ==========================================
+// HTML / CSV ESCAPING HELPERS (SEC-03, SEC-12)
+// ==========================================
+
+/**
+ * SEC-03: Escape a value before interpolating it into an HTML template string.
+ * null/undefined -> ''; other values are coerced with String(). `&` is replaced first,
+ * then `<`, `>`, `"`, `'` and `/` (the latter as `&#x2F;` so a value can never break out
+ * of an injected `</script>` context). Use this at EVERY dynamic interpolation point.
+ */
+export function escapeHtml(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#x27;')
+    .replaceAll('/', '&#x2F;');
+}
+
+/**
+ * SEC-12: Neutralise CSV formula injection. Cells starting with `= + - @ `, TAB (0x09)
+ * or CR (0x0D) are prefixed with a single quote and the field is always double-quoted.
+ */
+export function csvCell(value) {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const neutralised = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralised.replaceAll('"', '""')}"`;
+}
+
+// ==========================================
 // LUCIDE ICON INITIALIZER
 // ==========================================
 export function initIcons() {
@@ -66,6 +97,28 @@ export function showToast(message, type = 'info') {
     toast.classList.add('opacity-0', 'scale-95');
     setTimeout(() => toast.remove(), 200);
   }, 3500);
+}
+
+// ==========================================
+// PROTOTYPE / DEMO DATA BANNER (SSOT-13 / OPS-07)
+// ==========================================
+
+/**
+ * Returns the shared warning banner markup shown on pages that still render in-memory
+ * mock data (Inventaris, Kas & Keuangan, Arsip) so the figures cannot be mistaken for
+ * official records. Callers insert the returned HTML into the page main container.
+ */
+export function prototypeBanner() {
+  return `
+    <div class="rounded-xl border border-amber-500/50 bg-amber-950/40 p-3.5 flex items-start gap-3" role="note" data-prototype-banner>
+      <i data-lucide="flask-conical" class="w-4 h-4 text-amber-300 flex-shrink-0 mt-0.5"></i>
+      <p class="text-[11px] leading-relaxed text-amber-100">
+        <span class="font-bold text-amber-300">Data Prototipe / Demo.</span>
+        Seluruh angka dan catatan pada halaman ini adalah data contoh untuk pengembangan antarmuka
+        dan <strong>bukan catatan resmi</strong> organisasi.
+      </p>
+    </div>
+  `;
 }
 
 // ==========================================

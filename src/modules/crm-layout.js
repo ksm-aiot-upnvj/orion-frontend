@@ -1,5 +1,5 @@
-import { initIcons, resolveAvatarUrl } from './ui.js';
-import { PAGE_URLS } from './api.js';
+import { initIcons, resolveAvatarUrl, escapeHtml } from './ui.js';
+import { PAGE_URLS, APP_BASE_URL } from './api.js';
 import { logout, requireAuth, clearAuthSession, initSessionWatcher } from './auth.js';
 
 /**
@@ -26,7 +26,7 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
       : 'Pengurus KSM';
 
   const topbarContainer = document.getElementById('crm-topbar');
-  const appBaseUrl = import.meta.env.BASE_URL;
+  const appBaseUrl = APP_BASE_URL;
 
   const navItems = [
     {
@@ -44,7 +44,7 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
       shortLabel: 'Anggota',
       href: PAGE_URLS.members,
       icon: 'users',
-      badge: '11',
+      badge: 'Demo',
       badgeClass: 'badge-neutral'
     },
     {
@@ -53,7 +53,7 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
       shortLabel: 'Inventaris',
       href: PAGE_URLS.inventory,
       icon: 'cpu',
-      badge: '62 Unit',
+      badge: 'Demo',
       badgeClass: 'badge-neutral'
     },
     {
@@ -62,8 +62,8 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
       shortLabel: 'Kas & Keuangan',
       href: PAGE_URLS.finance,
       icon: 'wallet',
-      badge: 'Rp 12.4M',
-      badgeClass: 'badge-approved'
+      badge: 'Demo',
+      badgeClass: 'badge-neutral'
     },
     {
       id: 'archive',
@@ -148,10 +148,11 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
         <div class="relative flex items-center flex-shrink-0 ml-auto">
           <button type="button" id="user-menu-btn" aria-expanded="false" title="Akun Pengurus"
             class="flex items-center text-sm rounded-full p-0.5 focus:ring-4 focus:ring-purple-900/50 focus:outline-none transition-all hover:ring-2 hover:ring-[#9B5CE8]">
-            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border border-[#561F99] bg-[#1E0A38] flex items-center justify-center">
+            <div class="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border border-[#561F99] bg-[#1E0A38] flex items-center justify-center">
+              <span class="text-xs font-bold text-[#C9A4F6] font-mono">${escapeHtml(initials)}</span>
               ${currentUser.avatar
-        ? `<img src="${resolveAvatarUrl(currentUser.avatar, currentUser.student_id || 'admin')}" alt="${currentUser.full_name}" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<span class=\\'text-xs font-bold text-[#C9A4F6] font-mono\\'>${initials}</span>'" />`
-        : `<span class="text-xs font-bold text-[#C9A4F6] font-mono">${initials}</span>`
+        ? `<img src="${escapeHtml(resolveAvatarUrl(currentUser.avatar, currentUser.student_id || 'admin'))}" alt="${escapeHtml(currentUser.full_name)}" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()" />`
+        : ''
       }
             </div>
           </button>
@@ -162,9 +163,9 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
             
             <!-- User Info Header -->
             <div class="px-4 py-3 bg-[#0F051D] rounded-t-xl">
-              <span class="block text-xs font-bold text-white truncate leading-tight">${currentUser.full_name}</span>
-              <span class="block text-[10px] text-[#C9A4F6] font-mono font-semibold truncate mt-0.5">${roleLabel}</span>
-              <span class="block text-[10px] text-purple-200 font-mono truncate mt-0.5">NIM: ${currentUser.student_id || '-'}</span>
+              <span class="block text-xs font-bold text-white truncate leading-tight">${escapeHtml(currentUser.full_name)}</span>
+              <span class="block text-[10px] text-[#C9A4F6] font-mono font-semibold truncate mt-0.5">${escapeHtml(roleLabel)}</span>
+              <span class="block text-[10px] text-purple-200 font-mono truncate mt-0.5">NIM: ${escapeHtml(currentUser.student_id || '-')}</span>
             </div>
 
             <!-- Navigation Links Inside Dropdown -->
@@ -182,7 +183,7 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
                 </a>
               </li>
               <li>
-                <a href="${PAGE_URLS.registration}" target="_blank" class="flex items-center space-x-2.5 px-4 py-2 hover:bg-[#301057] hover:text-white transition-colors">
+                <a href="${PAGE_URLS.registration}" target="_blank" rel="noopener noreferrer" class="flex items-center space-x-2.5 px-4 py-2 hover:bg-[#301057] hover:text-white transition-colors">
                   <i data-lucide="external-link" class="w-3.5 h-3.5 text-[#C9A4F6]"></i>
                   <span>Portal Pendaftaran</span>
                 </a>

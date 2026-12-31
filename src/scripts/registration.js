@@ -1,8 +1,6 @@
 import { initPublicSessionLinks, login } from '../modules/auth.js';
-import { initIcons, showToast } from '../modules/ui.js';
+import { initIcons, showToast, escapeHtml } from '../modules/ui.js';
 import { API_ROUTES, PAGE_URLS, apiUrl } from '../modules/api.js';
-
-const APP_BASE_URL = import.meta.env.BASE_URL;
 
 document.addEventListener('DOMContentLoaded', () => {
   initIcons();
@@ -196,17 +194,17 @@ document.addEventListener('DOMContentLoaded', () => {
         detectionBadge.classList.remove('hidden');
         detectionBadge.className =
           'text-[11px] mt-1.5 p-1.5 rounded bg-rose-950/70 border border-rose-500/50 text-rose-300 font-medium flex items-center gap-1.5';
-        detectionText.innerHTML = `<span class="text-rose-400 font-semibold">${yearErrorMsg}</span>`;
+        detectionText.innerHTML = `<span class="text-rose-400 font-semibold">${escapeHtml(yearErrorMsg)}</span>`;
       } else if (rawNim.length === 10 && detectedProdi) {
         detectionBadge.classList.remove('hidden');
         detectionBadge.className =
           'text-[11px] mt-1.5 p-1.5 rounded bg-[#301057]/80 border border-[#7C3AED]/40 text-[#D8B4FE] font-medium flex items-center gap-1.5';
-        detectionText.innerHTML = `Terdeteksi: <strong class="text-white">${detectedProdi}</strong> (Angkatan <strong class="text-white">${detectedAngkatan}</strong>)`;
+        detectionText.innerHTML = `Terdeteksi: <strong class="text-white">${escapeHtml(detectedProdi)}</strong> (Angkatan <strong class="text-white">${escapeHtml(detectedAngkatan)}</strong>)`;
       } else if (rawNim.length >= 7 && detectedProdi) {
         detectionBadge.classList.remove('hidden');
         detectionBadge.className =
           'text-[11px] mt-1.5 p-1.5 rounded bg-[#301057]/80 border border-[#7C3AED]/40 text-[#D8B4FE] font-medium flex items-center gap-1.5';
-        detectionText.innerHTML = `Terdeteksi: <strong class="text-white">${detectedProdi}</strong>`;
+        detectionText.innerHTML = `Terdeteksi: <strong class="text-white">${escapeHtml(detectedProdi)}</strong>`;
       } else if (rawNim.length === 10 && !detectedProdi) {
         detectionBadge.classList.remove('hidden');
         detectionBadge.className =

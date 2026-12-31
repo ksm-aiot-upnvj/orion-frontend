@@ -1,6 +1,6 @@
 import '../style.css';
 import { initCRMLayout } from '../modules/crm-layout.js';
-import { showToast, computeOfficialLetterNumber, generateLaTeXSource, initIcons } from '../modules/ui.js';
+import { showToast, computeOfficialLetterNumber, generateLaTeXSource, initIcons, escapeHtml, prototypeBanner } from '../modules/ui.js';
 import { initialArchiveData } from '../modules/data.js';
 
 let archiveLetters = [...initialArchiveData];
@@ -27,19 +27,26 @@ function renderArchiveList(search = '', sifatFilter = 'all') {
 
   tbody.innerHTML = filtered.map((l, index) => `
     <tr class="hover:bg-[#2d1052] transition-colors">
-      <td class="font-mono text-xs font-bold text-[#C9A4F6]">${l.noSurat}</td>
-      <td class="font-mono text-xs text-[#D8B4FE]">${l.sifat}</td>
-      <td class="font-medium text-white">${l.perihal}</td>
-      <td class="text-[#E9D8FD] text-xs">${l.tujuan}</td>
-      <td class="text-[#D8B4FE] font-mono text-xs">${l.date}</td>
-      <td class="text-white text-xs font-semibold">${l.signer}</td>
+      <td class="font-mono text-xs font-bold text-[#C9A4F6]">${escapeHtml(l.noSurat)}</td>
+      <td class="font-mono text-xs text-[#D8B4FE]">${escapeHtml(l.sifat)}</td>
+      <td class="font-medium text-white">${escapeHtml(l.perihal)}</td>
+      <td class="text-[#E9D8FD] text-xs">${escapeHtml(l.tujuan)}</td>
+      <td class="text-[#D8B4FE] font-mono text-xs">${escapeHtml(l.date)}</td>
+      <td class="text-white text-xs font-semibold">${escapeHtml(l.signer)}</td>
       <td class="text-center">
-        <button onclick="window.previewLetter(${index})" class="px-2.5 py-1 rounded-md bg-[#301057] hover:bg-[#561F99] text-[#C9A4F6] hover:text-white text-xs font-semibold transition-colors border border-[#561F99]">
+        <button data-letter-index="${escapeHtml(index)}" class="preview-letter-btn px-2.5 py-1 rounded-md bg-[#301057] hover:bg-[#561F99] text-[#C9A4F6] hover:text-white text-xs font-semibold transition-colors border border-[#561F99]">
           Lihat Kop
         </button>
       </td>
     </tr>
   `).join('');
+
+  // SEC-03: delegated listener replaces the inline onclick that embedded the row index.
+  tbody.querySelectorAll('.preview-letter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      window.previewLetter(Number(btn.getAttribute('data-letter-index')));
+    });
+  });
 
   initIcons();
 }
@@ -62,6 +69,11 @@ window.previewLetter = function(index) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (!(await initCRMLayout('archive', 'Arsip & Persuratan'))) return;
+
+  // SSOT-13 / OPS-07: this page renders in-memory mock data — surface the shared notice.
+  const bannerSlot = document.getElementById('prototype-banner');
+  if (bannerSlot) bannerSlot.innerHTML = prototypeBanner();
+
   renderArchiveList();
 
   const searchInput = document.getElementById('search-archive-input');

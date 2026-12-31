@@ -1,6 +1,6 @@
 import '../style.css';
 import { initCRMLayout } from '../modules/crm-layout.js';
-import { showToast, initIcons } from '../modules/ui.js';
+import { showToast, initIcons, escapeHtml, prototypeBanner } from '../modules/ui.js';
 import { initialFinanceData } from '../modules/data.js';
 
 let financeTransactions = [...initialFinanceData];
@@ -51,20 +51,20 @@ function renderFinance(search = '', typeFilter = 'all', categoryFilter = 'all') 
     const isIncome = tx.type === 'Pemasukan' || tx.type === 'INCOME';
     return `
       <tr class="hover:bg-[#2d1052] transition-colors">
-        <td class="text-[#D8B4FE] font-mono text-xs">${tx.date}</td>
-        <td class="font-medium text-white">${tx.desc}</td>
-        <td class="text-[#E9D8FD] text-xs">${tx.category}</td>
+        <td class="text-[#D8B4FE] font-mono text-xs">${escapeHtml(tx.date)}</td>
+        <td class="font-medium text-white">${escapeHtml(tx.desc)}</td>
+        <td class="text-[#E9D8FD] text-xs">${escapeHtml(tx.category)}</td>
         <td>
           <span class="badge-status ${isIncome ? 'badge-approved' : 'badge-danger'} text-[10px]">
             ${isIncome ? 'Pemasukan' : 'Pengeluaran'}
           </span>
         </td>
         <td class="font-mono font-bold ${isIncome ? 'text-emerald-300' : 'text-rose-300'}">
-          ${isIncome ? '+' : '-'}Rp ${tx.amount.toLocaleString('id-ID')}
+          ${isIncome ? '+' : '-'}Rp ${escapeHtml(tx.amount.toLocaleString('id-ID'))}
         </td>
-        <td class="text-white text-xs">${tx.pic}</td>
+        <td class="text-white text-xs">${escapeHtml(tx.pic)}</td>
         <td class="text-center">
-          <span class="badge-status badge-neutral text-[10px]">${tx.status || 'Selesai'}</span>
+          <span class="badge-status badge-neutral text-[10px]">${escapeHtml(tx.status || 'Selesai')}</span>
         </td>
       </tr>
     `;
@@ -75,6 +75,11 @@ function renderFinance(search = '', typeFilter = 'all', categoryFilter = 'all') 
 
 document.addEventListener('DOMContentLoaded', async () => {
   if (!(await initCRMLayout('finance', 'Kas & Keuangan'))) return;
+
+  // SSOT-13 / OPS-07: this page renders in-memory mock data — surface the shared notice.
+  const bannerSlot = document.getElementById('prototype-banner');
+  if (bannerSlot) bannerSlot.innerHTML = prototypeBanner();
+
   renderFinance();
 
   const searchInput = document.getElementById('search-finance-input');
