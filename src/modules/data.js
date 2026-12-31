@@ -6,11 +6,15 @@ export const RESEARCH_FIELDS = [
   { value: 'Software Engineer & Cloud', label: 'Software Engineer & Cloud', desc: 'FastAPI, Modern Web App, Cloud Infrastructure' }
 ];
 
+// TODO(SSOT-03): TENTATIVE NIM-to-program mapping — pending academic-owner confirmation.
+// Confirmed: `510` is S1 Informatika. The remaining codes (`501`, `512`, `514`) are still
+// tentative and must be verified against official UPNVJ FIK NIM records before treating
+// auto-detection as authoritative.
 export const STUDY_PROGRAMS = [
-  { value: 'D3 Sistem Informasi', code: '501' },
-  { value: 'S1 Informatika', code: '511' },
-  { value: 'S1 Sistem Informasi', code: '512' },
-  { value: 'S1 Sains Data', code: '514' },
+  { value: 'D3 Sistem Informasi', code: '501' }, // tentative
+  { value: 'S1 Informatika', code: '510' },
+  { value: 'S1 Sistem Informasi', code: '512' }, // tentative
+  { value: 'S1 Sains Data', code: '514' }, // tentative
 ];
 
 /**

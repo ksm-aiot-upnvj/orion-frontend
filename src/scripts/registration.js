@@ -110,10 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Helper: NIM Pattern Auto-Detection
   // Pattern: [YY][10][PRODI_CODE][INCREMENT] (Total 10 digits)
-  // 501 -> D3 Sistem Informasi
-  // 511 -> S1 Informatika
-  // 512 -> S1 Sistem Informasi
-  // 514 -> S1 Sains Data
+  // Prodi codes are defined in STUDY_PROGRAMS (src/modules/data.js) — 510 = S1 Informatika; others tentative.
   const digitCounter = document.getElementById('nim-digit-counter');
   const detectionBadge = document.getElementById('nim-detection-badge');
   const detectionText = document.getElementById('nim-detection-text');
