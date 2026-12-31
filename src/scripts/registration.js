@@ -54,7 +54,9 @@ document.addEventListener('DOMContentLoaded', () => {
           deadlineDisplay.textContent = cfg.deadline;
         }
 
-        const isClosed = cfg.status === 'CLOSED';
+        // CFG-05: mirror the backend's fail-closed rule - only an explicit "OPEN" status keeps
+        // the form usable, so an unknown status is treated as closed instead of silently open.
+        const isClosed = String(cfg.status || '').toUpperCase() !== 'OPEN';
         let isPastDeadline = false;
         if (cfg.deadline) {
           const deadlineDate = new Date(cfg.deadline);
@@ -486,6 +488,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res.ok) {
         const data = await res.json();
         showToast(`Pendaftaran berhasil dikirim! NIM: ${data.student_id}`, 'success');
+
+        // CFG-05: the backend accepts an over-quota submission but flags it, so surface the
+        // notice to the candidate instead of silently dropping it.
+        if (data.quota_warning) {
+          showToast(data.quota_warning, 'warning');
+        }
 
         // Stepper: Set Step 1, 2, 3 as active/completed
         const stepIcon1 = document.getElementById('step-icon-1');
