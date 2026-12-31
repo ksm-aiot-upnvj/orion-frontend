@@ -1,6 +1,7 @@
 import { initPublicSessionLinks, login } from '../modules/auth.js';
 import { initIcons, showToast, escapeHtml } from '../modules/ui.js';
 import { API_ROUTES, PAGE_URLS, apiUrl } from '../modules/api.js';
+import { resolveStudyProgramFromNim } from '../modules/data.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initIcons();
@@ -109,9 +110,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Helper: NIM Pattern Auto-Detection
   // Pattern: [YY][10][PRODI_CODE][INCREMENT] (Total 10 digits)
-  // 510 -> S1 Sistem Informasi
+  // 501 -> D3 Sistem Informasi
   // 511 -> S1 Informatika
-  // 512 -> D3 Sistem Informasi
+  // 512 -> S1 Sistem Informasi
   // 514 -> S1 Sains Data
   const digitCounter = document.getElementById('nim-digit-counter');
   const detectionBadge = document.getElementById('nim-detection-badge');
@@ -174,16 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (rawNim.length >= 7) {
       // Format is: YY (2) + 10 (2) + PRODI (3) -> digits at index 4..6
-      const prodiCode = rawNim.slice(4, 7);
-      if (prodiCode === '501') {
-        detectedProdi = 'D3 Sistem Informasi';
-      } else if (prodiCode === '511') {
-        detectedProdi = 'S1 Informatika';
-      } else if (prodiCode === '512') {
-        detectedProdi = 'S1 Sistem Informasi';
-      } else if (prodiCode === '514') {
-        detectedProdi = 'S1 Sains Data';
-      }
+      detectedProdi = resolveStudyProgramFromNim(rawNim);
 
       if (detectedProdi && prodiInput) {
         prodiInput.value = detectedProdi;

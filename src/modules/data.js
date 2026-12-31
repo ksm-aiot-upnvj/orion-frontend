@@ -13,6 +13,17 @@ export const STUDY_PROGRAMS = [
   { value: 'S1 Sains Data', code: '514' },
 ];
 
+/**
+ * SSOT-03: Derive the canonical study program name from a 10-digit UPNVJ NIM
+ * (`YY10PPPNNN`, where `PPP` at indices 4..6 is the study program code).
+ */
+export function resolveStudyProgramFromNim(nim) {
+  const digits = String(nim || '').replace(/\D/g, '');
+  if (digits.length < 7) return null;
+  const code = digits.slice(4, 7);
+  return STUDY_PROGRAMS.find((program) => program.code === code)?.value || null;
+}
+
 export const initialAlumniData = [
   {
     name: 'Muhammad Farhan',
@@ -98,7 +109,7 @@ export const initialProjectsData = [
     category: 'iot',
     categoryLabel: 'IoT & Smart Agriculture',
     description: 'Sistem otomasi dan monitoring cerdas parameter nutrisi tanaman hidroponik (pH, TDS, suhu, kelembapan) berbasis ESP32, FastAPI, dan TimescaleDB.',
-    image: `${import.meta.env.BASE_URL}smart-hydroponic.png`,
+    image: `${(import.meta.env?.BASE_URL ?? '/')}smart-hydroponic.png`,
     repoUrl: 'https://github.com/ksm-aiot-upnvj/smart-hydroponic',
     techStack: ['ESP32', 'FastAPI', 'TimescaleDB', 'Vue.js', 'CoAP', 'Docker']
   },
@@ -108,7 +119,7 @@ export const initialProjectsData = [
     category: 'iot',
     categoryLabel: 'IoT & Smart Agriculture',
     description: 'Solusi mikroklimat cerdas berbasis logika Fuzzy untuk otomasi presisi penyiraman tanaman berdasarkan kelembapan tanah, suhu, dan intensitas cahaya matahari.',
-    image: `${import.meta.env.BASE_URL}greenhouse.jpeg`,
+    image: `${(import.meta.env?.BASE_URL ?? '/')}greenhouse.jpeg`,
     repoUrl: 'https://github.com/ksm-aiot-upnvj/Greenhouse-Web-App',
     techStack: ['ESP32', 'Fuzzy Logic', 'Web Dashboard', 'Actuators']
   },
@@ -118,7 +129,7 @@ export const initialProjectsData = [
     category: 'bot',
     categoryLabel: 'Discord Bot & AI Agent',
     description: 'Asisten cerdas dan Discord bot interaktif KSM AIoT dengan integrasi Model Context Protocol (MCP), automasi tugas, dan query informasi organisasi.',
-    image: `${import.meta.env.BASE_URL}response-nexo-mcp.png`,
+    image: `${(import.meta.env?.BASE_URL ?? '/')}response-nexo-mcp.png`,
     repoUrl: 'https://github.com/ksm-aiot-upnvj/nexo',
     techStack: ['Python', 'Discord.py', 'MCP Protocol', 'LLM Agent', 'Tool Automation']
   }

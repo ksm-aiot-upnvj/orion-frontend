@@ -3,6 +3,7 @@ import { initCRMLayout } from '../modules/crm-layout.js';
 import { showToast, initIcons, resolveAvatarUrl, safeLinkUrl, escapeHtml, csvCell } from '../modules/ui.js';
 import { getAuthToken, getValidAccessToken } from '../modules/auth.js';
 import { API_ROUTES, apiUrl } from '../modules/api.js';
+import { resolveStudyProgramFromNim } from '../modules/data.js';
 
 
 let activeMembersList = [];
@@ -1268,13 +1269,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (rawNim.length >= 7) {
-      const prodiCode = rawNim.slice(4, 7);
+      const detectedProdi = resolveStudyProgramFromNim(rawNim);
       const formProdi = document.getElementById('form-prodi');
-      if (formProdi) {
-        if (prodiCode === '510') formProdi.value = 'S1 Sistem Informasi';
-        else if (prodiCode === '511') formProdi.value = 'S1 Informatika';
-        else if (prodiCode === '512') formProdi.value = 'D3 Sistem Informasi';
-        else if (prodiCode === '514') formProdi.value = 'S1 Sains Data';
+      if (formProdi && detectedProdi) {
+        formProdi.value = detectedProdi;
       }
     }
   });
