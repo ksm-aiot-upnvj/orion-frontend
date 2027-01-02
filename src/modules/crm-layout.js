@@ -127,7 +127,7 @@ export async function initCRMLayout(activePage = 'selection', pageTitle = 'Dashb
           <a href="${appBaseUrl}" class="flex items-center space-x-2 group min-w-0 flex-shrink">
             <div class="flex items-center space-x-1 flex-shrink-0">
               <img src="${appBaseUrl}Logo_UPNVJ.png" alt="Logo UPNVJ" class="w-6 h-6 sm:w-7 sm:h-7 object-contain flex-shrink-0" />
-              <img src="${appBaseUrl}ksm-aiot-logo.png" alt="KSM AIoT Logo" class="w-7 h-7 sm:w-8 sm:h-8 object-contain flex-shrink-0" />
+              <img src="${appBaseUrl}ksm-aiot-logo-bg-black.pngblack.png" alt="KSM AIoT Logo" class="w-7 h-7 sm:w-8 sm:h-8 object-contain flex-shrink-0" />
             </div>
             <div class="flex flex-col min-w-0">
               <span class="font-bold text-xs sm:text-sm text-white tracking-tight leading-tight flex items-center space-x-1">
