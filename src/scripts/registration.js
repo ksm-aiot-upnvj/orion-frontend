@@ -110,7 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Helper: NIM Pattern Auto-Detection
   // Pattern: [YY][10][PRODI_CODE][INCREMENT] (Total 10 digits)
-  // Prodi codes are defined in STUDY_PROGRAMS (src/modules/data.js) — 510 = S1 Informatika; others tentative.
+  // Prodi codes are defined in STUDY_PROGRAMS (src/modules/data.js): 501, 511, 512, 514.
   const digitCounter = document.getElementById('nim-digit-counter');
   const detectionBadge = document.getElementById('nim-detection-badge');
   const detectionText = document.getElementById('nim-detection-text');
